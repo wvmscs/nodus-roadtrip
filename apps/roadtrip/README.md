@@ -47,7 +47,13 @@ Version française : [`README.fr.md`](README.fr.md).
 To send the voice, the browser must encode AAC (WebCodecs): Safari and Chrome on macOS,
 iOS and Android do. Without it, the rider hears the others and the app says it.
 
-Not yet: the voice commands, the private call, the native apps (iOS, Android).
+- **Private exchange**: « Call » a member of the group. The member hears « … calls » and
+  answers with « Answer » or the headset button. During the exchange, the voice goes to
+  that member only (B2's live voice to one member, end-to-end encrypted), and the group is
+  lowered (setting). « Back to the group », or the other member ending, goes back to the
+  group with its own sound. A call that nobody takes ends after 30 s (setting).
+
+Not yet: the voice commands, the native apps (iOS, Android).
 
 ## Build and try
 

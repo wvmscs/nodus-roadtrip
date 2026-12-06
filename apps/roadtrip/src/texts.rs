@@ -53,6 +53,15 @@ pub struct Texts {
     pub microphone: &'static str,
     pub no_voice: &'static str,
     pub settings: &'static str,
+    pub rings: &'static str,
+    pub answer: &'static str,
+    pub refuse: &'static str,
+    pub cancel: &'static str,
+    pub calling: &'static str,
+    pub private: &'static str,
+    pub back_to_group: &'static str,
+    pub call: &'static str,
+    pub talk_to: &'static str,
 }
 
 const FR: Texts = Texts {
@@ -103,6 +112,15 @@ const FR: Texts = Texts {
     microphone: "Micro",
     no_voice: "Ce navigateur ne sait pas envoyer la voix (WebCodecs AAC). Vous entendez les autres.",
     settings: "Réglages",
+    rings: "appelle",
+    answer: "Répondre",
+    refuse: "Refuser",
+    cancel: "Annuler l'appel",
+    calling: "Appel de",
+    private: "Privé",
+    back_to_group: "Retour au groupe",
+    call: "Appeler",
+    talk_to: "Maintenir pour parler à",
 };
 
 const EN: Texts = Texts {
@@ -153,6 +171,15 @@ const EN: Texts = Texts {
     microphone: "Microphone",
     no_voice: "This browser cannot send the voice (WebCodecs AAC). You hear the others.",
     settings: "Settings",
+    rings: "calls",
+    answer: "Answer",
+    refuse: "Refuse",
+    cancel: "Cancel the call",
+    calling: "Calling",
+    private: "Private",
+    back_to_group: "Back to the group",
+    call: "Call",
+    talk_to: "Hold to talk to",
 };
 
 pub fn texts(lang: Lang) -> &'static Texts {

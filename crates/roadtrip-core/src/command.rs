@@ -54,6 +54,8 @@ pub enum Earcon {
     TalkStart,
     /// The microphone closes.
     TalkEnd,
+    /// A member calls privately.
+    Ring,
     /// A text arrived while riding.
     Text,
 }

@@ -119,12 +119,19 @@
         return input ? input.label : "";
     }
 
-    // A voice message of another member: phase started, frames, ended or canceled.
-    function play(burst, phase, frames) {
+    // A voice message of another member: phase started, frames, ended or canceled. gain:
+    // 0 to 1 (the group is lowered during a private exchange), followed while it plays.
+    function play(burst, phase, frames, gain) {
         let v = voices.get(burst);
-        if (phase === "started" || (!v && phase === "frames")) {
+        if (v) {
+            v.gain.gain.value = gain;
+        }
+        // A member muted for this rider (gain 0) is not decoded at all.
+        if (!v && gain > 0 && phase !== "canceled" && (phase === "started" || (frames && frames.length))) {
             const ctx = ears();
-            v = { at: 0, decoder: null };
+            v = { at: 0, decoder: null, gain: ctx.createGain() };
+            v.gain.gain.value = gain;
+            v.gain.connect(ctx.destination);
             v.decoder = new AudioDecoder({
                 output: (data) => {
                     const n = data.numberOfFrames;
@@ -135,7 +142,7 @@
                     data.close();
                     const src = ctx.createBufferSource();
                     src.buffer = buf;
-                    src.connect(ctx.destination);
+                    src.connect(v.gain);
                     // A small margin absorbs the jitter of the network.
                     v.at = Math.max(v.at, ctx.currentTime + 0.12);
                     src.start(v.at);

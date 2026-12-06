@@ -105,3 +105,7 @@ button.talk { touch-action: none; user-select: none; -webkit-user-select: none; 
 .messages .author { font-weight: 700; }
 .messages .age { color: var(--dim); font-size: 0.85rem; }
 .setting { display: flex; flex-direction: column; gap: 0.35rem; }
+.call { font-size: 1.3rem; font-weight: 700; text-align: center; }
+.call.ringing { color: var(--accent); }
+.call.private { color: #e5484d; }
+.call-list { display: flex; flex-wrap: wrap; gap: 0.5rem; }

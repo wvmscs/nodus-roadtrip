@@ -16,11 +16,13 @@
 //!   and the sounds heard by the rider.
 //! - [`announce`]: a text of the group while riding: a sound, or read aloud; the texts
 //!   kept for the stop.
+//! - [`exchange`]: the private exchange with one member, and the way back to the group.
 //! - [`trip`]: the state of one rider during a trip: GPS readings and data of the group
 //!   in, data to share and guidance out.
 
 pub mod announce;
 pub mod command;
+pub mod exchange;
 pub mod geo;
 pub mod guidance;
 pub mod motion;

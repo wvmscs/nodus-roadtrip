@@ -218,7 +218,12 @@ pub mod voice {
         #[wasm_bindgen(js_namespace = roadtripVoice, js_name = close, catch)]
         fn js_close() -> Result<(), JsValue>;
         #[wasm_bindgen(js_namespace = roadtripVoice, js_name = play, catch)]
-        fn js_play(burst: &str, phase: &str, frames: js_sys::Array) -> Result<(), JsValue>;
+        fn js_play(
+            burst: &str,
+            phase: &str,
+            frames: js_sys::Array,
+            gain: f32,
+        ) -> Result<(), JsValue>;
         #[wasm_bindgen(js_namespace = roadtripVoice, js_name = earcon, catch)]
         fn js_earcon(json: &str) -> Result<(), JsValue>;
         #[wasm_bindgen(js_namespace = roadtripVoice, js_name = headset, catch)]
@@ -283,13 +288,13 @@ pub mod voice {
         }
     }
 
-    /// A part of a voice message of another member.
-    pub fn play(burst: &str, phase: &str, frames: &[String]) {
+    /// A part of a voice message of another member, at this level (0 to 1).
+    pub fn play(burst: &str, phase: &str, frames: &[String], gain: f32) {
         let list = js_sys::Array::new();
         for f in frames {
             list.push(&JsValue::from_str(f));
         }
-        let _ = js_play(burst, phase, list);
+        let _ = js_play(burst, phase, list, gain);
     }
 
     pub fn earcon(sound: Earcon) {

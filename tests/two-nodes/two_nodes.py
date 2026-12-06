@@ -7,8 +7,8 @@
 The access codes of `b2 web` come from RT_CODE_A and RT_CODE_B (never printed). Each page
 gets a synthetic position (two points 1.4 km apart in Florence), logs in, chooses the
 channel and shares its position. Then rt-a talks to the group (push to talk) and rt-b
-writes a text while rt-a rides. Prints one `RT-xx PASSED/FAILED` line per check (RT-01,
-RT-02, RT-04 to RT-08; RT-03 is checked by run.sh on the node), the voice delay,
+writes a text while rt-a rides; rt-a calls rt-b privately. Prints one `RT-xx PASSED/FAILED` line per check (RT-01,
+RT-02, RT-04 to RT-11; RT-03 is checked by run.sh on the node), the voice delay,
 and exits 1 if one failed.
 """
 
@@ -175,6 +175,54 @@ with sync_playwright() as p:
         ok = False
     verdict("RT-08", "the text waits in the messages of the stopped screen", ok)
     a.screenshot(path=os.path.join(SHOTS, "5-rt-a-messages.png"))
+
+    # The private exchange: rt-a calls rt-b, rt-b answers, rt-a talks to rt-b only, then
+    # goes back to the group.
+    a.click("button:has-text('Appeler rt-b')")
+    try:
+        b.wait_for_selector("#answer", timeout=30_000)
+        b.wait_for_function(
+            "() => window.__spoken.some(s => s.startsWith('rt-a appelle'))", timeout=5_000
+        )
+        ok = True
+    except Exception:
+        ok = False
+    print(f"   rt-b hears: {b.evaluate('window.__spoken')}", flush=True)
+    verdict("RT-09", "rt-a calls rt-b privately: rt-b hears « rt-a appelle »", ok)
+    b.screenshot(path=os.path.join(SHOTS, "6-rt-b-appel.png"))
+
+    before = stats(b)["decoded"]
+    b.click("#answer")
+    try:
+        a.wait_for_selector("#back", timeout=30_000)
+        talk = a.locator("#talk")
+        talk.wait_for(timeout=10_000)
+        box = talk.bounding_box()
+        a.mouse.move(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
+        a.mouse.down()
+        a.wait_for_timeout(2_000)
+        a.mouse.up()
+        b.wait_for_function(
+            "n => JSON.parse(roadtripVoice.stats()).decoded >= n + 5", arg=before, timeout=30_000
+        )
+        ok = True
+    except Exception:
+        ok = False
+    print(f"   rt-a: {a.inner_text('.call') if a.locator('.call').count() else ''!r}", flush=True)
+    print(f"   rt-b: {stats(b)}", flush=True)
+    verdict("RT-10", "rt-b answers: rt-a talks to rt-b only, rt-b decodes the private voice", ok)
+    a.screenshot(path=os.path.join(SHOTS, "7-rt-a-prive.png"))
+
+    a.click("#back")
+    try:
+        b.wait_for_function(
+            "() => window.__spoken.some(s => s === 'Retour au groupe')", timeout=30_000
+        )
+        b.wait_for_selector("button:has-text('Appeler rt-a')", timeout=10_000)
+        ok = True
+    except Exception:
+        ok = False
+    verdict("RT-11", "rt-a goes back to the group: rt-b too, with « Retour au groupe »", ok)
 
     # The page asks the node who the user is before the login: one 401 is expected.
     real = [e for e in errors if "401" not in e]

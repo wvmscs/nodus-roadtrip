@@ -20,10 +20,14 @@ The rules of NodusRetis Roadtrip, without hardware, network or interface. Design
 - `announce`: a text of the group while riding: a sound, or the text read aloud (without
   Markdown marks and links, cut at 200 characters); the messages kept for the stop
   (`Inbox`).
+- `exchange`: the private exchange with one member: call, ring, answer, back to the
+  group, call timeout; where the voice goes and the level of the group meanwhile. The
+  steps of a call travel in the group (`wire::Message::Call`, for one member, ignored by
+  the others); the voice goes privately.
 - `guidance`: « find the others », nearest first, positions too old left out:
   « Paul, 2,3 km, devant à droite ».
 - `wire`: the data shared in the group (position, position hidden, meeting point), one
-  version byte then `postcard`, at most 4 KiB. B2 carries it as the data of the app
+  version byte then `postcard`, at most 4 KiB; the steps of a private call. B2 carries it as the data of the app
   `org.nodusretis.roadtrip` (`b2 app-data`, event `app_data`).
 - `settings`: the settings and their default values (threshold, push to talk, passenger
   mode, position every 30 s while riding, metrology on).

@@ -25,6 +25,9 @@ channel with a password. No radio, no device, no network outside the machine.
 | RT-06 | The voice delay, first frame encoded on rt-a to first frame decoded on rt-b (direct link, without Tor), below 2 s; the value is printed |
 | RT-07 | rt-a rides with « read aloud »: a text written by rt-b is read on rt-a |
 | RT-08 | The text waits in the messages of rt-a's stopped screen |
+| RT-09 | rt-a calls rt-b privately: rt-b hears « rt-a appelle » |
+| RT-10 | rt-b answers: rt-a talks to rt-b only, and rt-b decodes the private voice (B2's live voice to one member, end-to-end encrypted) |
+| RT-11 | rt-a goes back to the group: rt-b too, with « Retour au groupe » |
 
 The browser's microphone is a fake device. Chromium on Linux has no AAC encoder: the page
 gets the AAC frames of a synthetic 440 Hz tone (`tone_aac.py`) instead, one for each frame

@@ -170,19 +170,29 @@ enum LiveSend<'a> {
     Close { burst: &'a str, cancel: bool },
 }
 
-/// Opens a voice message to the group (B2's live voice, encrypted for the members);
-/// returns its identifier.
-pub async fn voice_open(group: &str) -> Result<String, String> {
-    let answer = post(
-        LIVE,
-        &LiveSend::Open {
-            conversation: ConversationRef {
-                kind: "channel",
-                id: group,
-            },
+/// Where a voice message goes.
+#[derive(Clone, Copy, Debug)]
+pub enum To<'a> {
+    /// The group (a channel of the node).
+    Group(&'a str),
+    /// One member, privately (its peer).
+    Private(&'a str),
+}
+
+/// Opens a voice message (B2's live voice: encrypted for the members of the group, or
+/// end-to-end for one member); returns its identifier.
+pub async fn voice_open(to: To<'_>) -> Result<String, String> {
+    let conversation = match to {
+        To::Group(id) => ConversationRef {
+            kind: "channel",
+            id,
         },
-    )
-    .await?;
+        To::Private(id) => ConversationRef {
+            kind: "private",
+            id,
+        },
+    };
+    let answer = post(LIVE, &LiveSend::Open { conversation }).await?;
     answer["id"]
         .as_str()
         .map(str::to_string)
@@ -212,9 +222,12 @@ pub async fn voice_close(burst: &str) -> Result<(), String> {
 pub enum Incoming {
     /// Data of Roadtrip from a member.
     Data(Received),
-    /// A part of a voice message of a member: `phase` is `started`, `frames`, `ended` or
-    /// `canceled`; the frames are AAC in base64.
+    /// A part of a voice message of a member, to the group or to this rider only
+    /// (`private`): `phase` is `started`, `frames`, `ended` or `canceled`; the frames are
+    /// AAC in base64.
     Voice {
+        author: String,
+        private: bool,
         burst: String,
         phase: String,
         frames: Vec<String>,
@@ -279,7 +292,10 @@ pub async fn listen(
             continue;
         };
         let in_group = e.conversation.as_ref().is_some_and(|c| c.id == group);
-        if !in_group || e.author == me {
+        let private = e.conversation.as_ref().is_some_and(|c| c.kind == "private");
+        // A private voice is the only thing taken outside the group: the private exchange.
+        let wanted = in_group || (private && e.event == "live_voice");
+        if !wanted || e.author == me {
             continue;
         }
         let incoming = match e.event.as_str() {
@@ -295,6 +311,8 @@ pub async fn listen(
                 })
             }
             "live_voice" => Incoming::Voice {
+                author: e.author,
+                private,
                 burst: e.burst,
                 phase: e.phase,
                 frames: e.frames,

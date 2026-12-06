@@ -225,6 +225,13 @@ impl Earcon {
                 Tone { hz: 784.0, ms: 100 },
             ],
             Earcon::Answer => &[Tone { hz: 659.0, ms: 150 }],
+            Earcon::Ring => &[
+                Tone { hz: 740.0, ms: 120 },
+                Tone { hz: 587.0, ms: 120 },
+                Tone { hz: 0.0, ms: 120 },
+                Tone { hz: 740.0, ms: 120 },
+                Tone { hz: 587.0, ms: 120 },
+            ],
             Earcon::Guidance => &[Tone { hz: 440.0, ms: 100 }],
             Earcon::Read => &[Tone { hz: 587.0, ms: 100 }],
             Earcon::Silence => &[Tone { hz: 330.0, ms: 150 }],

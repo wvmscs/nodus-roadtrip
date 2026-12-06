@@ -16,16 +16,17 @@ use dioxus::prelude::*;
 use futures_channel::mpsc::{unbounded, UnboundedReceiver, UnboundedSender};
 use futures_util::{stream, StreamExt};
 use roadtrip_core::announce::{announce, Inbox};
+use roadtrip_core::exchange::{Exchange, State, Step};
 use roadtrip_core::motion::Mode;
 use roadtrip_core::settings::{Settings, TalkMode, TextWhileRiding};
-use roadtrip_core::trip::Trip;
+use roadtrip_core::trip::{Received, Trip};
 use roadtrip_core::voice::{Talk, TalkOut};
 use roadtrip_core::Lang;
 
 use crate::demo::{Demo, DEFAULT_START};
 use crate::device::voice::{self, Mic, MicEvent};
 use crate::device::{self, map, Gps, GpsEvent};
-use crate::group::{self, Incoming, Node};
+use crate::group::{self, Incoming, Node, To};
 use crate::texts::{age, texts};
 
 const SETTINGS_KEY: &str = "roadtrip.settings";
@@ -81,12 +82,41 @@ struct Voice {
     /// The name of the microphone (a Bluetooth headset when one is connected).
     microphone: Signal<Option<String>>,
     inbox: Signal<Inbox>,
+    /// The private exchange with one member.
+    exchange: Signal<Exchange>,
 }
 
 impl Voice {
     fn order(self, order: Order) {
         if let Some(tx) = self.orders.peek().as_ref() {
             let _ = tx.unbounded_send(order);
+        }
+    }
+
+    /// Changes the private exchange, and does what it asks. When the voice goes elsewhere
+    /// (the group or one member), an open voice message is closed.
+    fn exchange(self, lang: Lang, link: Link, f: impl FnOnce(&mut Exchange) -> Vec<Step>) {
+        let mut exchange = self.exchange;
+        let before = exchange.peek().private_peer().map(str::to_string);
+        let steps = f(&mut exchange.write());
+        if exchange.peek().private_peer() != before.as_deref() {
+            self.order(Order::Stop);
+        }
+        for step in steps {
+            match step {
+                Step::Send(m) => link.share(m.encode().ok()),
+                Step::Sound(e) => voice::earcon(e),
+                Step::Say(text) => device::speak(&text, lang),
+            }
+        }
+    }
+
+    /// The headset button: takes a call that rings, otherwise talks (push to talk).
+    fn button(self, lang: Lang, link: Link) {
+        if matches!(self.exchange.peek().state(), State::Ringing { .. }) {
+            self.exchange(lang, link, |x| x.answer(lang, device::now_ms()));
+        } else {
+            self.order(Order::Toggle);
         }
     }
 }
@@ -97,11 +127,18 @@ enum Order {
     Release,
     Toggle,
     Mode(Settings),
+    /// Close what is open: the voice goes elsewhere.
+    Stop,
 }
 
 /// Sends the voice messages to the group, in order. The frames that wait while a request
 /// is on its way go together in the next one.
-async fn send_voice(group: String, mut rx: UnboundedReceiver<TalkOut<String>>, link: Link) {
+async fn send_voice(
+    group: String,
+    voice: Voice,
+    mut rx: UnboundedReceiver<TalkOut<String>>,
+    link: Link,
+) {
     let mut error = link.error;
     let mut burst: Option<String> = None;
     let mut frames: Vec<String> = Vec::new();
@@ -117,10 +154,18 @@ async fn send_voice(group: String, mut rx: UnboundedReceiver<TalkOut<String>>, l
             }
             send_frames(&burst, &mut frames, link).await;
             match op {
-                TalkOut::Open => match group::voice_open(&group).await {
-                    Ok(id) => burst = Some(id),
-                    Err(e) => error.set(Some(e)),
-                },
+                TalkOut::Open => {
+                    // To the member of a private exchange, otherwise to the group.
+                    let private = voice.exchange.peek().private_peer().map(str::to_string);
+                    let to = match &private {
+                        Some(peer) => To::Private(peer),
+                        None => To::Group(&group),
+                    };
+                    match group::voice_open(to).await {
+                        Ok(id) => burst = Some(id),
+                        Err(e) => error.set(Some(e)),
+                    }
+                }
                 TalkOut::Close => {
                     if let Some(id) = burst.take() {
                         if let Err(e) = group::voice_close(&id).await {
@@ -158,7 +203,7 @@ async fn talk_to(group: String, voice: Voice, orders: UnboundedReceiver<Order>, 
     let mut talk = voice.talk;
     let (mic_tx, mic_rx) = unbounded();
     let (out_tx, out_rx) = unbounded();
-    let sender = send_voice(group, out_rx, link);
+    let sender = send_voice(group, voice, out_rx, link);
     let drive = async move {
         let mut mic: Option<Mic> = None;
         // The level of each frame comes before its AAC frame, in the same order.
@@ -168,9 +213,12 @@ async fn talk_to(group: String, voice: Voice, orders: UnboundedReceiver<Order>, 
             let outs = {
                 let mut t = talk.write();
                 match event {
-                    Event::Order(Order::Press) => t.press(),
+                    // While a call rings or waits, the microphone stays closed.
+                    Event::Order(Order::Press) if voice.exchange.peek().can_talk() => t.press(),
+                    Event::Order(Order::Toggle) if voice.exchange.peek().can_talk() => t.toggle(),
+                    Event::Order(Order::Press | Order::Toggle) => Vec::new(),
                     Event::Order(Order::Release) => t.release(),
-                    Event::Order(Order::Toggle) => t.toggle(),
+                    Event::Order(Order::Stop) => t.stop(),
                     Event::Order(Order::Mode(s)) => t.set_mode(s.talk, s.intercom),
                     Event::Mic(MicEvent::Level(l)) => {
                         levels.push_back(l);
@@ -225,24 +273,57 @@ async fn receive(
     link: Link,
 ) {
     let (tx, mut rx) = unbounded();
-    let listen = group::listen(group, me, tx);
+    let listen = group::listen(group, me.clone(), tx);
+    // The clock of the private exchange: a call that nobody takes ends.
+    let clock = async move {
+        loop {
+            gloo_timers::future::TimeoutFuture::new(1_000).await;
+            voice.exchange(lang, link, |x| x.tick(lang, device::now_ms()));
+        }
+    };
     let mut inbox = voice.inbox;
     let apply = async move {
         while let Some(incoming) = rx.next().await {
             match incoming {
                 Incoming::Data(r) => {
-                    let mut trip = trip.write();
-                    let known = trip.members().len();
-                    let _ = trip.on_data(&r.peer, &r.name, &r.data, r.verified);
-                    if trip.members().len() > known {
-                        link.share(trip.share_now(device::now_ms()));
+                    let now = device::now_ms();
+                    let got = {
+                        let mut trip = trip.write();
+                        let known = trip.members().len();
+                        let got = trip.on_data(&r.peer, &r.name, &r.data, r.verified);
+                        if trip.members().len() > known {
+                            link.share(trip.share_now(now));
+                        }
+                        got
+                    };
+                    if let Ok(Received::Call { to, signal, t_ms }) = got {
+                        voice.exchange(lang, link, |x| {
+                            x.on_signal(lang, &me, &r.peer, &r.name, &to, signal, t_ms, now)
+                        });
                     }
                 }
                 Incoming::Voice {
+                    author,
+                    private,
                     burst,
                     phase,
                     frames,
-                } => voice::play(&burst, &phase, &frames),
+                } => {
+                    let x = voice.exchange.peek();
+                    // The private voice of the member of the exchange, at full level; the
+                    // group, lowered during a private exchange.
+                    let gain = if private {
+                        if x.private_peer() == Some(author.as_str()) {
+                            1.0
+                        } else {
+                            0.0
+                        }
+                    } else {
+                        x.group_level()
+                    };
+                    drop(x);
+                    voice::play(&burst, &phase, &frames, gain);
+                }
                 Incoming::Text { author, text } => {
                     inbox.write().push(&author, &text, device::now_ms());
                     let tr = trip.peek();
@@ -264,11 +345,13 @@ async fn receive(
             }
         }
     };
-    let (result, ()) = futures_util::join!(listen, apply);
-    if let Err(e) = result {
-        let mut error = link.error;
-        error.set(Some(e));
-    }
+    let listen = async move {
+        if let Err(e) = listen.await {
+            let mut error = link.error;
+            error.set(Some(e));
+        }
+    };
+    futures_util::join!(listen, apply, clock);
 }
 
 /// Follows the source of the position until the task is cancelled.
@@ -354,6 +437,7 @@ pub fn App() -> Element {
         orders: Signal::new(None),
         microphone: Signal::new(None),
         inbox: Signal::new(Inbox::default()),
+        exchange: Signal::new(Exchange::new(trip.peek().settings())),
     });
 
     let ask_node = move || {
@@ -392,6 +476,8 @@ pub fn App() -> Element {
             let mut talk = voice.talk;
             let settings = trip.peek().settings().clone();
             talk.set(Talk::new(settings.talk, settings.intercom));
+            let mut exchange = voice.exchange;
+            exchange.set(Exchange::new(&settings));
             if voice::supported() {
                 let (tx, rx) = unbounded();
                 let mut orders = voice.orders;
@@ -410,11 +496,12 @@ pub fn App() -> Element {
                 });
             }
             // The button of the headset: one press opens, the next one closes.
-            voice::headset(move || voice.order(Order::Toggle));
+            voice::headset(move || voice.button(lang, link));
         }
         tasks.set(list);
     };
     let stop = move |_| {
+        voice.exchange(lang, link, |x| x.back_to_group(lang, device::now_ms()));
         let mut orders = voice.orders;
         orders.set(None);
         for t in tasks.take() {
@@ -555,9 +642,37 @@ fn Riding(lang: Lang, trip: Signal<Trip>, now: Signal<u64>, demo: bool) -> Eleme
 fn TalkButton(lang: Lang, huge: bool) -> Element {
     let t = texts(lang);
     let voice = use_context::<Voice>();
-    if voice.orders.read().is_none() {
+    let link = use_context::<Link>();
+    if link.group.read().is_none() {
         return rsx! {};
     }
+    let state = voice.exchange.read().state().clone();
+    let size = if huge { "huge" } else { "big" };
+    let answer = move |_| voice.exchange(lang, link, |x| x.answer(lang, device::now_ms()));
+    let back = move |_| voice.exchange(lang, link, |x| x.back_to_group(lang, device::now_ms()));
+    let call = match &state {
+        State::Group => rsx! {},
+        State::Ringing { name, .. } => rsx! {
+            div { class: "call ringing", "{name} {t.rings}" }
+            button { id: "answer", class: "{size}", onclick: answer, "{t.answer}" }
+            button { class: "quiet", onclick: back, "{t.refuse}" }
+        },
+        State::Calling { name, .. } => rsx! {
+            div { class: "call", "{t.calling} {name}…" }
+            button { class: "quiet", onclick: back, "{t.cancel}" }
+        },
+        State::Private { name, .. } => rsx! {
+            div { class: "call private", "{t.private} : {name}" }
+            button { id: "back", class: "big", onclick: back, "{t.back_to_group}" }
+        },
+    };
+    if voice.orders.read().is_none() || !matches!(state, State::Group | State::Private { .. }) {
+        return call;
+    }
+    let to = match &state {
+        State::Private { name, .. } => Some(name.clone()),
+        _ => None,
+    };
     let talk = voice.talk.read();
     let sending = talk.sending();
     let mode = talk.mode();
@@ -568,11 +683,16 @@ fn TalkButton(lang: Lang, huge: bool) -> Element {
         (TalkMode::PushToTalk, false) => t.talk,
         (TalkMode::OpenIntercom, false) => t.intercom_open,
     };
+    let label = match (to, mode, sending) {
+        (Some(name), TalkMode::PushToTalk, false) => format!("{} {name}", t.talk_to),
+        _ => label.to_string(),
+    };
     rsx! {
+        {call}
         if mode == TalkMode::PushToTalk {
             button {
                 id: "talk",
-                class: format!("{} talk{}", if huge { "huge" } else { "big" }, if sending { " on" } else { "" }),
+                class: format!("{size} talk{}", if sending { " on" } else { "" }),
                 "aria-pressed": "{sending}",
                 onpointerdown: move |_| voice.order(Order::Press),
                 onpointerup: move |_| voice.order(Order::Release),
@@ -649,6 +769,11 @@ fn Stopped(
         .iter()
         .filter(|m| !m.verified)
         .map(|m| m.name.clone())
+        .collect();
+    let callable: Vec<(String, String)> = tr
+        .members()
+        .iter()
+        .map(|m| (m.peer.clone(), m.name.clone()))
         .collect();
     let has_meeting = tr.meeting_point().is_some();
     let has_fix = tr.motion().position().is_some();
@@ -758,6 +883,21 @@ fn Stopped(
                     }
                     if in_group {
                         TalkButton { lang, huge: false }
+                        if voice.exchange.read().state() == &State::Group {
+                            div { class: "call-list",
+                                for (peer, name) in callable {
+                                    button {
+                                        key: "{peer}",
+                                        class: "quiet",
+                                        onclick: move |_| {
+                                            let (peer, name) = (peer.clone(), name.clone());
+                                            voice.exchange(lang, link, |x| x.call(lang, &peer, &name, device::now_ms()));
+                                        },
+                                        "{t.call} {name}"
+                                    }
+                                }
+                            }
+                        }
                         h2 { "{t.messages}" }
                         if messages.is_empty() {
                             p { class: "note", "{t.no_messages}" }

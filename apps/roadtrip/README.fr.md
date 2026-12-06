@@ -49,8 +49,14 @@ English version: [`README.md`](README.md).
 Pour envoyer la voix, le navigateur doit encoder l'AAC (WebCodecs) : Safari et Chrome sur
 macOS, iOS et Android le font. Sinon, le motard entend les autres et l'appli le dit.
 
-Pas encore : les commandes vocales, l'appel privé, les applications natives (iOS,
-Android).
+- **Échange privé** : « Appeler » un membre du groupe. Le membre entend « … appelle » et
+  répond avec « Répondre » ou le bouton du casque. Pendant l'échange, la voix va à ce
+  membre seulement (voix en direct de B2 vers un membre, chiffrée de bout en bout), et le
+  groupe est atténué (réglage). « Retour au groupe », ou la fin par l'autre membre,
+  ramène au groupe avec son propre son. Un appel que personne ne prend s'arrête après
+  30 s (réglage).
+
+Pas encore : les commandes vocales, les applications natives (iOS, Android).
 
 ## Construire et essayer
 
