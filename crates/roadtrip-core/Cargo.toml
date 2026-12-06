@@ -1,0 +1,15 @@
+# SPDX-FileCopyrightText: 2026 William VITAL, FR (wvmscs)
+# SPDX-License-Identifier: GPL-3.0-or-later
+[package]
+name = "roadtrip-core"
+description = "Rules of NodusRetis Roadtrip: riding or stopped, voice commands, guidance, data shared in the group"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+
+[dependencies]
+serde.workspace = true
+postcard.workspace = true
