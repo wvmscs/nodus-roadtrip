@@ -531,8 +531,12 @@ fn spoken_guidance(trip: &Trip, now_ms: u64, lang: Lang) -> String {
     if list.is_empty() {
         return texts(lang).nobody.to_string();
     }
-    list.iter()
-        .map(|g| g.phrase(lang))
+    // Said without the end of the key that B2 adds to tell two nicknames apart.
+    list.into_iter()
+        .map(|mut g| {
+            g.name = spoken(&g.name);
+            g.phrase(lang)
+        })
         .collect::<Vec<_>>()
         .join(". ")
 }

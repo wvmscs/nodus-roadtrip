@@ -241,7 +241,8 @@ with sync_playwright() as p:
             a.wait_for_function(
                 "n => window.__spoken.length > n", arg=said, timeout=15_000
             )
-            if any("rt-b" in s for s in a.evaluate("window.__spoken")[said:]):
+            # Said without the end of the key: « rt-b, 1,4 km », not « rt-b#8f4b ».
+            if any(s.startswith("rt-b,") for s in a.evaluate("window.__spoken")[said:]):
                 ok = True
                 break
             a.wait_for_selector("#command:not(.on)", timeout=10_000)

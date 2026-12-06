@@ -39,6 +39,8 @@ function prepare(lang) {
                 modelUrl,
                 workerUrl: here("./vosk.worker.js"),
                 wasmUrl: here("./vosk.wasm"),
+                // Warnings and errors only: Kaldi's informations are not for the console.
+                logLevel: -1,
             });
         })
         .then(
