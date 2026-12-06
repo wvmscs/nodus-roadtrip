@@ -62,6 +62,12 @@ pub struct Texts {
     pub back_to_group: &'static str,
     pub call: &'static str,
     pub talk_to: &'static str,
+    pub command: &'static str,
+    pub listening: &'static str,
+    pub not_understood: &'static str,
+    pub one_group: &'static str,
+    pub commands_off: &'static str,
+    pub muted: &'static str,
 }
 
 const FR: Texts = Texts {
@@ -121,6 +127,12 @@ const FR: Texts = Texts {
     back_to_group: "Retour au groupe",
     call: "Appeler",
     talk_to: "Maintenir pour parler à",
+    command: "Commande vocale",
+    listening: "J'écoute…",
+    not_understood: "Pas compris",
+    one_group: "Un seul groupe par trajet pour l'instant",
+    commands_off: "Commandes vocales indisponibles",
+    muted: "Groupe coupé",
 };
 
 const EN: Texts = Texts {
@@ -180,6 +192,12 @@ const EN: Texts = Texts {
     back_to_group: "Back to the group",
     call: "Call",
     talk_to: "Hold to talk to",
+    command: "Voice command",
+    listening: "Listening…",
+    not_understood: "Not understood",
+    one_group: "One group per trip for now",
+    commands_off: "Voice commands not available",
+    muted: "Group muted",
 };
 
 pub fn texts(lang: Lang) -> &'static Texts {

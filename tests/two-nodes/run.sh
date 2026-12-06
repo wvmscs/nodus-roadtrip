@@ -39,6 +39,7 @@ if ! dx --version 2>/dev/null | grep -qF "$ver"; then
     cargo install --locked --force dioxus-cli --version "$ver"
   fi
 fi
+python3 "$root/tools/vosk-models.py" "$keep/vosk-models"
 rm -rf target/dx
 dx bundle --platform web --release
 page="$(find "$PWD/target/dx" -type d -path '*release/web/public' | head -n 1)"

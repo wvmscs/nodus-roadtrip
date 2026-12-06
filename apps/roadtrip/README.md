@@ -53,7 +53,17 @@ iOS and Android do. Without it, the rider hears the others and the app says it.
   lowered (setting). « Back to the group », or the other member ending, goes back to the
   group with its own sound. A call that nobody takes ends after 30 s (setting).
 
-Not yet: the voice commands, the native apps (iOS, Android).
+- **Voice commands**: « Voice command » (button), or the « next track » button of the
+  headset: a short sound, then the app listens for 5 s. « Where are the others », « read
+  the messages », « private <name> », « answer », « back to the group », « silence »,
+  « hide my position »; in French or in English, as the app. The recognition runs on the
+  device (Vosk in WebAssembly): no sound leaves the phone. It only knows the sentences of
+  the commands and the names of the group. The model of the language (about 40 MB) comes
+  from the node the first time; the browser keeps it. One group per trip for now:
+  « group <name> » says so. The headset button cannot be held in a browser, so the
+  commands are on another button than the voice.
+
+Not yet: the native apps (iOS, Android).
 
 ## Build and try
 
@@ -62,6 +72,12 @@ cargo install dioxus-cli --version 0.7.10 --locked
 cd apps/roadtrip
 dx build --platform web --release        # target/dx/roadtrip/release/web/public
 dx serve --platform web                  # http://localhost:8080
+```
+
+The speech models are not in the repository: put them into the app before the build.
+
+```sh
+python3 tools/vosk-models.py     # from the repository's root; once, about 80 MB
 ```
 
 With a B2 group: the user's node serves the built app with `b2 web`.
@@ -82,5 +98,6 @@ The browser gives the position only to a page served over HTTPS, or from `localh
 | `src/demo.rs` | The simulated convoy |
 | `src/texts.rs` | The texts in French and in English |
 | `public/voice.js`, `public/voice-worklet.js` | The sound: microphone and AAC encoder, voice of the others, short sounds, headset button |
+| `public/commands.js`, `public/vosk*` | The voice commands: speech recognition on the device (Vosk) |
 | `public/map.js` | The map: MapLibre GL JS with the region file, kept in the browser |
 | `public/maplibre-gl*`, `public/pmtiles.js` | Third-party scripts, see [`THIRD_PARTY.md`](../../THIRD_PARTY.md) |

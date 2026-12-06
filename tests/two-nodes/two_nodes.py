@@ -7,8 +7,8 @@
 The access codes of `b2 web` come from RT_CODE_A and RT_CODE_B (never printed). Each page
 gets a synthetic position (two points 1.4 km apart in Florence), logs in, chooses the
 channel and shares its position. Then rt-a talks to the group (push to talk) and rt-b
-writes a text while rt-a rides; rt-a calls rt-b privately. Prints one `RT-xx PASSED/FAILED` line per check (RT-01,
-RT-02, RT-04 to RT-11; RT-03 is checked by run.sh on the node), the voice delay,
+writes a text while rt-a rides; rt-a calls rt-b privately; rt-a asks « où sont les autres » by voice. Prints one `RT-xx PASSED/FAILED` line per check (RT-01,
+RT-02, RT-04 to RT-12; RT-03 is checked by run.sh on the node), the voice delay,
 and exits 1 if one failed.
 """
 
@@ -27,6 +27,7 @@ WHERE = {
     "a": {"latitude": 43.7696, "longitude": 11.2558},
     "b": {"latitude": 43.7796, "longitude": 11.2658},
 }
+COMMAND_WAV = os.path.join(os.path.dirname(os.path.abspath(__file__)), "command-fr.wav")
 failed = False
 TEXT = "Pause au prochain col"
 
@@ -97,7 +98,12 @@ def aside_has(page, pattern, seconds):
 
 with sync_playwright() as p:
     browser = p.chromium.launch(
-        args=["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"]
+        args=[
+            "--use-fake-device-for-media-stream",
+            "--use-fake-ui-for-media-stream",
+            # The microphone says « où sont les autres » again and again (synthetic voice).
+            f"--use-file-for-fake-audio-capture={COMMAND_WAV}",
+        ]
     )
     errors = []
     a = open_page(browser, "a", URL_A, errors)
@@ -223,6 +229,28 @@ with sync_playwright() as p:
     except Exception:
         ok = False
     verdict("RT-11", "rt-a goes back to the group: rt-b too, with « Retour au groupe »", ok)
+
+    # rt-a says « où sont les autres » (the fake microphone): the app recognises it on the
+    # device (Vosk) and speaks where rt-b is. The model comes from the node the first time.
+    ok = False
+    try:
+        a.wait_for_selector("#command", timeout=180_000)
+        for _ in range(3):
+            said = a.evaluate("window.__spoken.length")
+            a.click("#command")
+            a.wait_for_function(
+                "n => window.__spoken.length > n", arg=said, timeout=15_000
+            )
+            if any("rt-b" in s for s in a.evaluate("window.__spoken")[said:]):
+                ok = True
+                break
+            a.wait_for_selector("#command:not(.on)", timeout=10_000)
+    except Exception as e:
+        print(f"   {e}", flush=True)
+    print(f"   rt-a commands: {a.evaluate('roadtripCommands.stats()')}", flush=True)
+    print(f"   rt-a spoke: {a.evaluate('window.__spoken.slice(-2)')}", flush=True)
+    verdict("RT-12", "rt-a says « où sont les autres »: the app speaks where rt-b is", ok)
+    a.screenshot(path=os.path.join(SHOTS, "8-rt-a-commande.png"))
 
     # The page asks the node who the user is before the login: one 401 is expected.
     real = [e for e in errors if "401" not in e]

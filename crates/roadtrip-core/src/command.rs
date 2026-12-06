@@ -56,6 +56,8 @@ pub enum Earcon {
     TalkEnd,
     /// A member calls privately.
     Ring,
+    /// The app listens for one voice command.
+    Listen,
     /// A text arrived while riding.
     Text,
 }
@@ -106,45 +108,107 @@ pub fn normalise(text: &str) -> String {
     out
 }
 
-/// Commands without a name, by their words (normalised).
-const FIXED: &[(&str, Command)] = &[
-    ("retour au groupe", Command::BackToGroup),
-    ("retour groupe", Command::BackToGroup),
-    ("back to the group", Command::BackToGroup),
-    ("back to group", Command::BackToGroup),
-    ("reponds", Command::Answer),
-    ("repondre", Command::Answer),
-    ("answer", Command::Answer),
-    ("ou sont les autres", Command::WhereAreOthers),
-    ("where are the others", Command::WhereAreOthers),
-    ("lis les messages", Command::ReadMessages),
-    ("read the messages", Command::ReadMessages),
-    ("read messages", Command::ReadMessages),
-    ("silence", Command::Silence),
-    ("cache ma position", Command::HidePosition),
-    ("hide my position", Command::HidePosition),
+/// Commands without a name, by their words (normalised), with their language.
+const FIXED: &[(&str, Command, Lang)] = &[
+    ("retour au groupe", Command::BackToGroup, Lang::Fr),
+    ("retour groupe", Command::BackToGroup, Lang::Fr),
+    ("back to the group", Command::BackToGroup, Lang::En),
+    ("back to group", Command::BackToGroup, Lang::En),
+    ("reponds", Command::Answer, Lang::Fr),
+    ("repondre", Command::Answer, Lang::Fr),
+    ("answer", Command::Answer, Lang::En),
+    ("ou sont les autres", Command::WhereAreOthers, Lang::Fr),
+    ("where are the others", Command::WhereAreOthers, Lang::En),
+    ("lis les messages", Command::ReadMessages, Lang::Fr),
+    ("read the messages", Command::ReadMessages, Lang::En),
+    ("read messages", Command::ReadMessages, Lang::En),
+    ("silence", Command::Silence, Lang::Fr),
+    ("silence", Command::Silence, Lang::En),
+    ("cache ma position", Command::HidePosition, Lang::Fr),
+    ("hide my position", Command::HidePosition, Lang::En),
 ];
 
 /// Makes a command from the name that follows its first word.
 type Named = fn(String) -> Command;
 
 /// Commands followed by a name, by their first word (normalised).
-const NAMED: &[(&str, Named)] = &[
-    ("groupe", Command::Group),
-    ("group", Command::Group),
-    ("prive", Command::Private),
-    ("private", Command::Private),
+const NAMED: &[(&str, Named, Lang)] = &[
+    ("groupe", Command::Group, Lang::Fr),
+    ("group", Command::Group, Lang::En),
+    ("prive", Command::Private, Lang::Fr),
+    ("private", Command::Private, Lang::En),
 ];
 
 /// The command in a transcript, or `None` when it is not one of the list.
 pub fn parse(transcript: &str) -> Option<Command> {
     let t = normalise(transcript);
-    if let Some((_, c)) = FIXED.iter().find(|(words, _)| t == *words) {
+    if let Some((_, c, _)) = FIXED.iter().find(|(words, _, _)| t == *words) {
         return Some(c.clone());
     }
     let (first, rest) = t.split_once(' ')?;
-    let make = NAMED.iter().find(|(w, _)| *w == first)?.1;
+    let make = NAMED.iter().find(|(w, _, _)| *w == first)?.1;
     Some(make(rest.to_string()))
+}
+
+/// The words of the commands as the speech models write them (with their accents): a
+/// model only hears the words of its vocabulary.
+const SPELLING: &[(&str, &str)] = &[
+    ("ou", "où"),
+    ("prive", "privé"),
+    ("reponds", "réponds"),
+    ("repondre", "répondre"),
+];
+
+/// `words` (normalised) as the speech models write them.
+fn spelt(words: &str) -> String {
+    words
+        .split(' ')
+        .map(|w| {
+            SPELLING
+                .iter()
+                .find(|(n, _)| *n == w)
+                .map_or(w, |(_, s)| *s)
+        })
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+/// A name as the speech models write it: in lower case, with its accents, words only.
+fn spelt_name(name: &str) -> String {
+    name.to_lowercase()
+        .split(|c: char| !c.is_alphanumeric())
+        .filter(|w| !w.is_empty())
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+/// The sentences the speech recognition may hear, in `lang`: the commands, the commands
+/// with each name (`names`: groups and members, as they are said), and « [unk] » for
+/// anything else. Restricted to this list, a small model recognises them better. The
+/// words keep their accents, as in the models' vocabulary; [`parse`] reads them back.
+pub fn grammar(lang: Lang, groups: &[String], members: &[String]) -> Vec<String> {
+    let mut out: Vec<String> = FIXED
+        .iter()
+        .filter(|(_, _, l)| *l == lang)
+        .map(|(w, _, _)| spelt(w))
+        .collect();
+    for (word, make, l) in NAMED {
+        if *l != lang {
+            continue;
+        }
+        let names = match make(String::new()) {
+            Command::Group(_) => groups,
+            _ => members,
+        };
+        for name in names {
+            let name = spelt_name(name);
+            if !name.is_empty() {
+                out.push(format!("{} {name}", spelt(word)));
+            }
+        }
+    }
+    out.push("[unk]".to_string());
+    out
 }
 
 /// A name the user can say: a group or a contact, with its identifier for the app.
@@ -239,6 +303,21 @@ pub fn which(lang: Lang, names: &[SpokenName]) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_grammar_lists_the_sentences_of_the_language() {
+        let g = grammar(Lang::Fr, &["Alpes".into()], &["Léa".into(), "rt-b".into()]);
+        assert!(g.contains(&"où sont les autres".to_string()));
+        assert!(g.contains(&"répondre".to_string()));
+        assert!(g.contains(&"privé léa".to_string()));
+        assert!(g.contains(&"privé rt b".to_string()));
+        assert!(g.contains(&"groupe alpes".to_string()));
+        assert!(!g.contains(&"answer".to_string()));
+        assert_eq!(g.last().map(String::as_str), Some("[unk]"));
+        for s in &g[..g.len() - 1] {
+            assert!(parse(s).is_some(), "{s}");
+        }
+    }
 
     fn names(list: &[&str]) -> Vec<SpokenName> {
         list.iter()

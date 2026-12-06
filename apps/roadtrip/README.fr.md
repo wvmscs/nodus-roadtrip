@@ -56,7 +56,18 @@ macOS, iOS et Android le font. Sinon, le motard entend les autres et l'appli le 
   ramène au groupe avec son propre son. Un appel que personne ne prend s'arrête après
   30 s (réglage).
 
-Pas encore : les commandes vocales, les applications natives (iOS, Android).
+- **Commandes vocales** : « Commande vocale » (bouton), ou le bouton « piste suivante »
+  du casque : un son court, puis l'application écoute 5 s. « Où sont les autres », « lis
+  les messages », « privé <nom> », « répondre », « retour au groupe », « silence »,
+  « masquer ma position » ; en français ou en anglais, comme l'application. La
+  reconnaissance se fait sur l'appareil (Vosk en WebAssembly) : aucun son ne quitte le
+  téléphone. Elle ne connaît que les phrases des commandes et les noms du groupe. Le
+  modèle de la langue (environ 40 Mo) vient du nœud la première fois ; le navigateur le
+  garde. Un seul groupe par trajet pour l'instant : « groupe <nom> » le dit. Le bouton du
+  casque ne peut pas être maintenu dans un navigateur : les commandes sont sur un autre
+  bouton que la voix.
+
+Pas encore : les applications natives (iOS, Android).
 
 ## Construire et essayer
 
@@ -65,6 +76,13 @@ cargo install dioxus-cli --version 0.7.10 --locked
 cd apps/roadtrip
 dx build --platform web --release        # target/dx/roadtrip/release/web/public
 dx serve --platform web                  # http://localhost:8080
+```
+
+Les modèles de parole ne sont pas dans le dépôt : les mettre dans l'application avant la
+construction.
+
+```sh
+python3 tools/vosk-models.py     # depuis la racine du dépôt ; une fois, environ 80 Mo
 ```
 
 Avec un groupe B2 : le nœud de l'utilisateur sert l'application construite avec `b2 web`.
@@ -84,5 +102,6 @@ Le navigateur ne donne la position qu'à une page servie en HTTPS, ou depuis `lo
 | `src/group.rs` | Le lien avec le groupe B2, par l'API HTTP de `b2 web` |
 | `src/demo.rs` | Le convoi simulé |
 | `src/texts.rs` | Les textes en français et en anglais |
+| `public/commands.js`, `public/vosk*` | Les commandes vocales : reconnaissance de la parole sur l'appareil (Vosk) |
 | `public/map.js` | La carte : MapLibre GL JS avec le fichier de région, gardé dans le navigateur |
 | `public/maplibre-gl*`, `public/pmtiles.js` | Scripts de tiers, voir [`THIRD_PARTY.md`](../../THIRD_PARTY.md) |

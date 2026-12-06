@@ -16,6 +16,7 @@ use dioxus::prelude::*;
 use futures_channel::mpsc::{unbounded, UnboundedReceiver, UnboundedSender};
 use futures_util::{stream, StreamExt};
 use roadtrip_core::announce::{announce, Inbox};
+use roadtrip_core::command::{self, Command, Earcon, Resolution, SpokenName};
 use roadtrip_core::exchange::{Exchange, State, Step};
 use roadtrip_core::motion::Mode;
 use roadtrip_core::settings::{Settings, TalkMode, TextWhileRiding};
@@ -84,6 +85,17 @@ struct Voice {
     inbox: Signal<Inbox>,
     /// The private exchange with one member.
     exchange: Signal<Exchange>,
+    /// « Silence »: the group voice is muted.
+    muted: Signal<bool>,
+    /// The voice commands: `None` while the model loads, then ready or why not.
+    commands: Signal<Option<Result<(), String>>>,
+    /// A voice command is being heard.
+    listening: Signal<bool>,
+}
+
+/// How a member's name is said: the nickname, without the end of its key (« rt-b#43eb »).
+fn spoken(name: &str) -> String {
+    name.split('#').next().unwrap_or(name).to_string()
 }
 
 impl Voice {
@@ -107,6 +119,118 @@ impl Voice {
                 Step::Send(m) => link.share(m.encode().ok()),
                 Step::Sound(e) => voice::earcon(e),
                 Step::Say(text) => device::speak(&text, lang),
+            }
+        }
+    }
+
+    /// Listens for one voice command, then does it.
+    fn command(self, lang: Lang, trip: Signal<Trip>, link: Link) {
+        if *self.listening.peek()
+            || self.talk.peek().sending()
+            || !matches!(*self.commands.peek(), Some(Ok(())))
+        {
+            return;
+        }
+        let mut listening = self.listening;
+        listening.set(true);
+        voice::earcon(Earcon::Listen);
+        let members: Vec<String> = trip
+            .peek()
+            .members()
+            .iter()
+            .map(|m| spoken(&m.name))
+            .collect();
+        let grammar = command::grammar(lang, &[], &members);
+        spawn(async move {
+            // The sound of « listening » first: it is not heard as the command.
+            gloo_timers::future::TimeoutFuture::new(200).await;
+            let heard = device::commands::listen(lang, &grammar, 5_000).await;
+            listening.set(false);
+            match heard {
+                Ok(text) => self.act(lang, trip, link, &text),
+                Err(e) => {
+                    let mut error = link.error;
+                    error.set(Some(e));
+                }
+            }
+        });
+    }
+
+    /// Does the command heard in `text`.
+    fn act(self, lang: Lang, mut trip: Signal<Trip>, link: Link, text: &str) {
+        let t = texts(lang);
+        let now = device::now_ms();
+        let Some(cmd) = command::parse(text) else {
+            voice::earcon(Earcon::NotUnderstood);
+            device::speak(t.not_understood, lang);
+            return;
+        };
+        let say = |c: &Command, name: Option<&str>| {
+            voice::earcon(c.earcon());
+            let s = command::confirmation(lang, c, name);
+            if !s.is_empty() {
+                device::speak(&s, lang);
+            }
+        };
+        match &cmd {
+            Command::WhereAreOthers => {
+                voice::earcon(cmd.earcon());
+                device::speak(&spoken_guidance(&trip.peek(), now, lang), lang);
+            }
+            Command::ReadMessages => {
+                voice::earcon(cmd.earcon());
+                let mut inbox = self.inbox;
+                let text = inbox.write().read_unread(lang);
+                device::speak(text.as_deref().unwrap_or(t.no_messages), lang);
+            }
+            // The private exchange says itself what happens.
+            Command::BackToGroup => self.exchange(lang, link, |x| x.back_to_group(lang, now)),
+            Command::Answer => self.exchange(lang, link, |x| x.answer(lang, now)),
+            Command::Private(heard) => {
+                let names: Vec<SpokenName> = trip
+                    .peek()
+                    .members()
+                    .iter()
+                    .map(|m| SpokenName {
+                        id: m.peer.clone(),
+                        spoken: spoken(&m.name),
+                    })
+                    .collect();
+                match command::resolve(heard, &names) {
+                    Resolution::One(n) => {
+                        let name = trip
+                            .peek()
+                            .members()
+                            .iter()
+                            .find(|m| m.peer == n.id)
+                            .map(|m| m.name.clone())
+                            .unwrap_or(n.spoken);
+                        self.exchange(lang, link, |x| x.call(lang, &n.id, &name, now));
+                    }
+                    Resolution::Ambiguous(list) => {
+                        voice::earcon(Earcon::Question);
+                        device::speak(&command::which(lang, &list), lang);
+                    }
+                    Resolution::Unknown => {
+                        voice::earcon(Earcon::NotUnderstood);
+                        device::speak(t.not_understood, lang);
+                    }
+                }
+            }
+            Command::Group(_) => {
+                voice::earcon(Earcon::NotUnderstood);
+                device::speak(t.one_group, lang);
+            }
+            Command::Silence => {
+                let mut muted = self.muted;
+                let m = !*muted.peek();
+                muted.set(m);
+                say(&cmd, None);
+            }
+            Command::HidePosition => {
+                let out = trip.write().set_hidden(true, now);
+                link.share(out);
+                say(&cmd, None);
             }
         }
     }
@@ -318,6 +442,8 @@ async fn receive(
                         } else {
                             0.0
                         }
+                    } else if *voice.muted.peek() {
+                        0.0
                     } else {
                         x.group_level()
                     };
@@ -438,6 +564,9 @@ pub fn App() -> Element {
         microphone: Signal::new(None),
         inbox: Signal::new(Inbox::default()),
         exchange: Signal::new(Exchange::new(trip.peek().settings())),
+        muted: Signal::new(false),
+        commands: Signal::new(None),
+        listening: Signal::new(false),
     });
 
     let ask_node = move || {
@@ -496,7 +625,17 @@ pub fn App() -> Element {
                 });
             }
             // The button of the headset: one press opens, the next one closes.
-            voice::headset(move || voice.button(lang, link));
+            // The model of the voice commands, loaded now: not while riding.
+            let mut commands = voice.commands;
+            if device::commands::supported() {
+                spawn(async move { commands.set(Some(device::commands::prepare(lang).await)) });
+            } else {
+                commands.set(Some(Err(String::new())));
+            }
+            voice::headset(
+                move || voice.button(lang, link),
+                move || voice.command(lang, trip, link),
+            );
         }
         tasks.set(list);
     };
@@ -615,6 +754,7 @@ fn Riding(lang: Lang, trip: Signal<Trip>, now: Signal<u64>, demo: bool) -> Eleme
                 }
             }
             TalkButton { lang, huge: true }
+            CommandButton { lang, trip, huge: false }
             button {
                 class: "huge",
                 onclick: move |_| device::speak(&spoken_guidance(&trip.read(), now(), lang), lang),
@@ -883,6 +1023,7 @@ fn Stopped(
                     }
                     if in_group {
                         TalkButton { lang, huge: false }
+                        CommandButton { lang, trip, huge: false }
                         if voice.exchange.read().state() == &State::Group {
                             div { class: "call-list",
                                 for (peer, name) in callable {
@@ -1032,6 +1173,42 @@ fn SoundSettings(lang: Lang, trip: Signal<Trip>, in_group: bool) -> Element {
                     "{t.text_read}"
                 }
             }
+        }
+    }
+}
+
+/// « Voice command »: listens for one command (the next-track button of the headset does
+/// the same).
+#[component]
+fn CommandButton(lang: Lang, trip: Signal<Trip>, huge: bool) -> Element {
+    let t = texts(lang);
+    let voice = use_context::<Voice>();
+    let link = use_context::<Link>();
+    if link.group.read().is_none() {
+        return rsx! {};
+    }
+    let state = voice.commands.read().clone();
+    let listening = *voice.listening.read();
+    let muted = *voice.muted.read();
+    rsx! {
+        match state {
+            None => rsx! {
+                div { class: "note", "{t.command} : …" }
+            },
+            Some(Err(e)) => rsx! {
+                div { class: "note", "{t.commands_off}" if !e.is_empty() { " ({e})" } }
+            },
+            Some(Ok(())) => rsx! {
+                button {
+                    id: "command",
+                    class: format!("{} command{}", if huge { "huge" } else { "big" }, if listening { " on" } else { "" }),
+                    onclick: move |_| voice.command(lang, trip, link),
+                    if listening { "{t.listening}" } else { "{t.command}" }
+                }
+            },
+        }
+        if muted {
+            div { class: "note", "{t.muted}" }
         }
     }
 }

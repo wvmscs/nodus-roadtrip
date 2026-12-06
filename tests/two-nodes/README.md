@@ -28,15 +28,22 @@ channel with a password. No radio, no device, no network outside the machine.
 | RT-09 | rt-a calls rt-b privately: rt-b hears « rt-a appelle » |
 | RT-10 | rt-b answers: rt-a talks to rt-b only, and rt-b decodes the private voice (B2's live voice to one member, end-to-end encrypted) |
 | RT-11 | rt-a goes back to the group: rt-b too, with « Retour au groupe » |
+| RT-12 | rt-a says « où sont les autres »: the app recognises the command on the device and speaks where rt-b is; the time to load the speech model is printed |
 
 The browser's microphone is a fake device. Chromium on Linux has no AAC encoder: the page
 gets the AAC frames of a synthetic 440 Hz tone (`tone_aac.py`) instead, one for each frame
 of the microphone. The rest is the real one: the worklet, the levels, `b2 web`, the two
 nodes and the decoder of rt-b. The reading aloud is recorded, as the machine has no voice.
 
+The fake microphone plays `command-fr.wav` in a loop: « où sont les autres », said by a
+synthetic voice (espeak-ng), at 16 kHz. The voice commands need the speech models: the
+script puts them into the app with `tools/vosk-models.py`, which downloads them once from
+alphacephei.com.
+
 ## Data kept
 
-`target/two-nodes/`: the screenshots and, without `PLAYWRIGHT_PYTHON`, a Playwright
+`target/two-nodes/`: the screenshots, the speech models as downloaded (`vosk-models/`,
+about 80 MB) and, without `PLAYWRIGHT_PYTHON`, a Playwright
 environment (about 400 MB with Chromium in `~/.cache/ms-playwright`). The app's build
 stays in `apps/roadtrip/target`. The nodes, their logs and the access codes are in a
 temporary folder removed at the end; nothing stays running. About 3 minutes once the app

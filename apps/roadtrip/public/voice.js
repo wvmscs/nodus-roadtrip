@@ -216,9 +216,10 @@
         return URL.createObjectURL(new Blob([buf], { type: "audio/wav" }));
     }
 
-    // The button of the headset (play, pause, next) calls onPress. To call from a click
-    // (the browser plays sound only after a gesture).
-    function headset(onPress) {
+    // The buttons of the headset: play or pause call onPress (talk, or take a call); next
+    // or previous track call onCommand (a voice command). A browser cannot see a long
+    // press. To call from a click (the browser plays sound only after a gesture).
+    function headset(onPress, onCommand) {
         ears();
         if (!("mediaSession" in navigator)) {
             return false;
@@ -230,9 +231,10 @@
         silent.play().catch(() => {});
         navigator.mediaSession.metadata = new MediaMetadata({ title: "NodusRetis Roadtrip" });
         for (const action of ["play", "pause", "stop", "nexttrack", "previoustrack"]) {
+            const call = action.endsWith("track") ? onCommand : onPress;
             try {
                 navigator.mediaSession.setActionHandler(action, () => {
-                    onPress();
+                    call();
                     // Keeps the page the owner of the buttons.
                     silent.play().catch(() => {});
                 });
