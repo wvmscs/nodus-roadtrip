@@ -42,6 +42,9 @@ jobs:
       ROADTRIP_WEB_DEBUG: "1"
     steps:
       - uses: actions/checkout@v4
+        with:
+          # The whole history: the APK's versionCode is the number of commits.
+          fetch-depth: 0
       - name: Source of the B2 libraries
         if: inputs.b2_src != ''
         env:

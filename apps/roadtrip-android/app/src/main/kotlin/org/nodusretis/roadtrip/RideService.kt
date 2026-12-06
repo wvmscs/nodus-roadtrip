@@ -1,7 +1,9 @@
 // SPDX-FileCopyrightText: 2026 William VITAL, FR (wvmscs)
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// The ride goes on with the screen locked: a foreground service of type « location », under
+// The ride goes on with the screen locked: a foreground service of type « location », and
+// « microphone » once the microphone is allowed (both are while-in-use permissions, see
+// https://developer.android.com/develop/background-work/services/fgs/service-types), under
 // an ongoing notification, while the page is open.
 package org.nodusretis.roadtrip
 
@@ -12,6 +14,7 @@ import android.app.PendingIntent
 import android.app.Service
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
@@ -37,7 +40,13 @@ class RideService : Service() {
             .setContentIntent(open)
             .build()
         try {
-            if (Build.VERSION.SDK_INT >= 29) {
+            if (Build.VERSION.SDK_INT >= 30) {
+                var types = ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION
+                if (checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+                    types = types or ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
+                }
+                startForeground(ID, n, types)
+            } else if (Build.VERSION.SDK_INT >= 29) {
                 startForeground(ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION)
             } else {
                 startForeground(ID, n)
@@ -54,6 +63,7 @@ class RideService : Service() {
         private const val CHANNEL = "ride"
         private const val ID = 1
 
+        /** Starts the service, or gives it the types allowed since (the microphone). */
         fun start(ctx: Context) {
             try {
                 ctx.startForegroundService(Intent(ctx, RideService::class.java))

@@ -84,7 +84,15 @@ class MainActivity : Activity() {
             override fun onPermissionRequest(request: PermissionRequest) {
                 if (request.resources.contains(PermissionRequest.RESOURCE_AUDIO_CAPTURE)) {
                     ask(Manifest.permission.RECORD_AUDIO) { ok ->
-                        if (ok) request.grant(arrayOf(PermissionRequest.RESOURCE_AUDIO_CAPTURE)) else request.deny()
+                        if (ok) {
+                            request.grant(arrayOf(PermissionRequest.RESOURCE_AUDIO_CAPTURE))
+                            // The voice goes on with the screen locked too.
+                            if (checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED) {
+                                RideService.start(this@MainActivity)
+                            }
+                        } else {
+                            request.deny()
+                        }
                     }
                 } else {
                     request.deny()

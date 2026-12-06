@@ -58,6 +58,12 @@ echo "== APK"
 cd "$android"
 commit="$(git -C "$root" rev-parse --short=12 HEAD)"
 export ROADTRIP_VERSION_NAME="${ROADTRIP_VERSION_NAME:-0.1.0} $commit (built $(date -u +%Y-%m-%d))"
+# Android installs an update only with a greater versionCode: the number of commits of the
+# history, which grows with each commit of main. No counter is kept anywhere.
+[[ "$(git -C "$root" rev-parse --is-shallow-repository)" == false ]] \
+  || { echo "a shallow clone: the versionCode needs the whole history (git fetch --unshallow)" >&2; exit 1; }
+ROADTRIP_VERSION_CODE="$(git -C "$root" rev-list --count HEAD)"
+export ROADTRIP_VERSION_CODE
 ./gradlew --quiet assembleRelease
 bt="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -n 1)"
 unsigned="$(find app/build/outputs/apk/release -name '*.apk' | head -n 1)"

@@ -49,6 +49,9 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
+        with:
+          # The whole history: the APK's versionCode is the number of commits.
+          fetch-depth: 0
       # A service of the user does not read the login shell: Rust installed by rustup is
       # in ~/.cargo/bin.
       - name: Source of the B2 libraries

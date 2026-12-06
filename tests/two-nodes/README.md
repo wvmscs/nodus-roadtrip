@@ -29,6 +29,7 @@ channel with a password. No radio, no device, no network outside the machine.
 | RT-10 | rt-b answers: rt-a talks to rt-b only, and rt-b decodes the private voice (B2's live voice to one member, end-to-end encrypted) |
 | RT-11 | rt-a goes back to the group: rt-b too, with « Retour au groupe » |
 | RT-12 | rt-a says « où sont les autres »: the app recognises the command on the device and speaks where rt-b is; the time to load the speech model is printed |
+| RT-13 | With `ROADTRIP_NODE` only: rt-a's program starts again on its folder, as after an update of the app: same identity, still in the group |
 
 The browser's microphone is a fake device. Chromium on Linux has no AAC encoder: the page
 gets the AAC frames of a synthetic 440 Hz tone (`tone_aac.py`) instead, one for each frame

@@ -93,6 +93,7 @@ if [[ -n "${ROADTRIP_NODE:-}" ]]; then
   # code of its own, which it writes out.
   "$ROADTRIP_NODE" --data "$work/a" --page "$page" --nickname rt-a \
     --listen "127.0.0.1:$direct" --no-internet >"$work/a.log" 2>&1 &
+  rt_a_pid=$!
   pids+=($!)
   started() { grep -q '^code ' "$work/a.log"; }
   wait_for 60 started || { echo "roadtrip-node does not start"; cat "$work/a.log"; exit 1; }
@@ -161,6 +162,28 @@ else
   echo "-- rt-b events (last lines)"
   tail -n 20 "$work/b-events.jsonl" || true
   status=1
+fi
+
+if [[ -n "${ROADTRIP_NODE:-}" ]]; then
+  # The update of the app on a phone: a new program on the same folder (A-update of
+  # docs/android.md). The node keeps its identity and its groups.
+  field() { python3 -c 'import json,sys; print(json.load(sys.stdin)[sys.argv[1]])' "$1"; }
+  before="$(q a status | field fingerprint)"
+  kill "$rt_a_pid"
+  wait "$rt_a_pid" 2>/dev/null || true
+  "$ROADTRIP_NODE" --data "$work/a" --page "$page" --nickname other \
+    --listen "127.0.0.1:$direct" --no-internet >"$work/a2.log" 2>&1 &
+  pids+=($!)
+  started2() { grep -q '^code ' "$work/a2.log"; }
+  after=""
+  if wait_for 60 started2; then after="$(q a status | field fingerprint || true)"; fi
+  if [[ -n "$before" && "$after" == "$before" ]] && q a channels | grep -qF "$channel"; then
+    echo "RT-13 PASSED  rt-a started again on its folder: same identity, still in $channel"
+  else
+    echo "RT-13 FAILED  rt-a started again: identity « $before » then « $after », or $channel lost"
+    tail -n 15 "$work/a2.log" || true
+    status=1
+  fi
 fi
 echo "screenshots in $shots"
 

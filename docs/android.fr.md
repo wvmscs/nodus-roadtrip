@@ -28,19 +28,35 @@ sur un téléphone Android.
 | A10 | Les boutons du casque arrivent à la page (parler, commande vocale). | Téléphone, avec un casque Bluetooth. |
 | A11 | La voix du téléphone lit les textes en roulant. | Téléphone. |
 | A12 | Une seule APK pour les téléphones (arm64-v8a) et les émulateurs (x86_64). | Construction : `tools/android-build.sh` copie les deux bibliothèques ; l'APK contient `lib/arm64-v8a` et `lib/x86_64`. |
+| A13 | Une mise à jour garde l'identité et les groupes du nœud. | Deux nœuds : RT-13 (le programme du nœud redémarre sur son dossier). Android garde le stockage de l'application lors d'une mise à jour signée avec la même clé (référence ci-dessous). |
 
 ## 2. Logiciels tiers, à versions figées
 
 | Logiciel | Version | Où elle est fixée | Référence |
 | --- | --- | --- | --- |
-| Bibliothèques B2 (`b2-app-node`, `b2-node`, `b2-web`) | commit nodus-retis `3ab31c52` | `node/Cargo.toml` | Mêmes fonctions que `b2 run` et `b2 web --page` |
+| Bibliothèques B2 (`b2-app-node`, `b2-node`, `b2-web`) | commit nodus-retis `3ab31c52` | `node/Cargo.toml` | Les mêmes fonctions que `b2 run` et `b2 web --page` |
 | Dépendances Rust du nœud | celles du verrou | `node/Cargo.lock` (`cargo --locked`) | |
-| NDK Android | 27.2.12479018 (r27c) | `tools/android-build.sh` | Le NDK des applications B2 |
-| Plugin Gradle Android, Kotlin | 8.7.0, 2.0.20 | `apps/roadtrip-android/build.gradle.kts` | Le projet Android de dioxus-cli 0.7.10, qui construit l'application NodusRetis |
-| Gradle | 9.1.0 | `gradle/wrapper/gradle-wrapper.properties` | Même source |
-| androidx webkit, appcompat, media | 1.13.0, 1.7.1, 1.7.0 | `app/build.gradle.kts` | |
+| Cibles Rust `aarch64-linux-android`, `x86_64-linux-android` | le Rust de la machine (1.92 ou plus) | `tools/android-build.sh` | https://doc.rust-lang.org/rustc/platform-support/android.html |
+| NDK Android | 27.2.12479018 (r27c) | `tools/android-build.sh` | https://developer.android.com/ndk/downloads/revision_history ; le NDK des applications B2 |
+| Plugin Gradle Android | 8.7.0 | `apps/roadtrip-android/build.gradle.kts` | https://developer.android.com/build/releases/past-releases/agp-8-7-0-release-notes : Gradle 8.9 ou plus, JDK 17, niveau d'API 35 au plus |
+| Plugin Gradle Kotlin | 2.0.20 | même fichier | |
+| Gradle | 9.1.0 | `gradle/wrapper/gradle-wrapper.properties` | Au-dessus du minimum du plugin (8.9) ; les trois mêmes versions que le projet Android de dioxus-cli 0.7.10, qui construit l'application NodusRetis |
+| androidx webkit, appcompat, media | 1.13.0, 1.7.1, 1.7.0 | `app/build.gradle.kts` | Ci-dessous |
 | dioxus-cli (la page) | la version de `apps/roadtrip/Cargo.lock` | `tools/android-build.sh` | |
 | Modèles Vosk | small-fr-0.22, small-en-us-0.15 | `tools/vosk-models.py` | |
+
+Les options utilisées, et la page qui justifie chacune :
+
+| Option | Où | Référence |
+| --- | --- | --- |
+| `minSdk 26`, `targetSdk 34` | `app/build.gradle.kts` | https://developer.android.com/guide/topics/manifest/uses-sdk-element ; 34 est sous le maximum du plugin (35) |
+| Service de premier plan de types `location` et `microphone`, autorisations `FOREGROUND_SERVICE_LOCATION` et `FOREGROUND_SERVICE_MICROPHONE`, démarré seulement après l'autorisation d'exécution (A9) | `AndroidManifest.xml`, `RideService.kt` | https://developer.android.com/develop/background-work/services/fgs/service-types |
+| Autorisations d'exécution de la position et du micro, demandées quand la page en a besoin | `MainActivity.kt` | https://developer.android.com/training/permissions/requesting ; https://developer.android.com/reference/android/webkit/WebChromeClient |
+| Script avant les scripts de la page (`WebViewCompat.addDocumentStartJavaScript`, fonction `DOCUMENT_START_SCRIPT`) | `MainActivity.kt` | https://developer.android.com/reference/androidx/webkit/WebViewCompat |
+| Session média pour les boutons du casque (A10) | `MainActivity.kt` | https://developer.android.com/media/legacy/media-buttons |
+| Lecture à voix haute (`TextToSpeech`, requête `TTS_SERVICE`) (A11) | `MainActivity.kt`, `AndroidManifest.xml` | https://developer.android.com/reference/android/speech/tts/TextToSpeech ; https://developer.android.com/training/package-visibility |
+| `usesCleartextTraffic` : la page est sur la boucle locale, en HTTP | `AndroidManifest.xml` | https://developer.android.com/guide/topics/manifest/application-element#usesCleartextTraffic |
+| `versionCode` qui monte à chaque version, même clé de signature pour une mise à jour (A13) | `tools/android-build.sh` | https://developer.android.com/studio/publish/versioning ; https://developer.android.com/studio/publish/app-signing |
 
 ## 3. Parcours
 
@@ -64,11 +80,24 @@ sur un téléphone Android.
 2. Android demande la position, puis le micro, quand la page en a besoin.
 3. Rejoindre le groupe du trajet (nom et mot de passe donnés par l'organisateur).
 
+### Clé de signature et numéro de version
+
+- Android installe une mise à jour par-dessus une application seulement si les deux sont
+  signées avec la même clé, et si le nouveau `versionCode` est plus grand.
+- Le `versionCode` est le nombre de commits de l'historique (`git rev-list --count
+  HEAD`) : il monte à chaque commit de `main`. Aucun compteur n'est gardé nulle part.
+- Les constructions d'essai (l'artefact du workflow) sont signées avec la clé d'essai de
+  la machine de construction, donnée par son environnement (`ROADTRIP_KEYSTORE`) ; un
+  téléphone qui a une construction d'essai n'accepte que des constructions d'essai en mise
+  à jour.
+- Une version publiée est signée par le propriétaire, avec la clé de l'éditeur, qu'il
+  garde et sauvegarde. Cette clé n'est jamais sur une machine de construction.
+
 ### Mise à jour
 
-Installer la nouvelle APK par-dessus l'ancienne (`adb install -r`, ou ouvrir le fichier).
-Le nœud garde son dossier (identité, groupes) ; la page est recopiée depuis la nouvelle
-APK au démarrage suivant.
+Installer la nouvelle APK par-dessus l'ancienne (`adb install -r`, ou ouvrir le fichier),
+avec la même clé. Le nœud garde son dossier (identité, groupes) ; la page est recopiée
+depuis la nouvelle APK au démarrage suivant.
 
 ### Fin de vie
 
