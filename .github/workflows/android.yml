@@ -22,6 +22,10 @@ on:
         description: "adb serials of the two test phones (a,b); empty: build only"
         required: false
         default: ""
+      b2_src:
+        description: "a nodus-retis repository on the runner's machine, for the B2 libraries (B2_SRC); empty: the runner's setting"
+        required: false
+        default: ""
 
 permissions:
   contents: read
@@ -38,6 +42,11 @@ jobs:
       ROADTRIP_WEB_DEBUG: "1"
     steps:
       - uses: actions/checkout@v4
+      - name: Source of the B2 libraries
+        if: inputs.b2_src != ''
+        env:
+          B2_SRC_INPUT: ${{ inputs.b2_src }}
+        run: echo "B2_SRC=$B2_SRC_INPUT" >> "$GITHUB_ENV"
       - name: Rust and Java of the user
         run: |
           echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
