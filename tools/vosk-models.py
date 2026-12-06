@@ -20,9 +20,11 @@ import tarfile
 import urllib.request
 import zipfile
 
+# Each model: its name at the source (URL below), and the SHA-256 of its zip, checked
+# after each download and before each use.
 MODELS = {
-    "fr": "vosk-model-small-fr-0.22",
-    "en": "vosk-model-small-en-us-0.15",
+    "fr": ("vosk-model-small-fr-0.22", "cabf6180e177eb9b3a9a9d43a437bd5e549f3a7d09525e5d69a3fed787be12ad"),
+    "en": ("vosk-model-small-en-us-0.15", "30f26242c4eb449f948e42cb302dd7a686cb29a3423a8367f99ff41780942498"),
 }
 URL = "https://alphacephei.com/vosk/models/{}.zip"
 
@@ -32,7 +34,7 @@ out = root / "apps" / "roadtrip" / "public" / "models"
 cache.mkdir(parents=True, exist_ok=True)
 out.mkdir(parents=True, exist_ok=True)
 
-for lang, name in MODELS.items():
+for lang, (name, expected) in MODELS.items():
     archive = out / f"vosk-{lang}.tar.gz"
     zipped = cache / f"{name}.zip"
     if not zipped.exists():
@@ -43,6 +45,9 @@ for lang, name in MODELS.items():
                 f.write(chunk)
         part.rename(zipped)
     digest = hashlib.sha256(zipped.read_bytes()).hexdigest()
+    if digest != expected:
+        zipped.unlink()
+        sys.exit(f"{name}.zip: sha256 {digest}, expected {expected}: removed, run again")
     if archive.exists() and archive.stat().st_mtime >= zipped.stat().st_mtime:
         print(f"{archive.name}: up to date ({name}, sha256 {digest})")
         continue

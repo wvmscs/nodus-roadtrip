@@ -31,6 +31,16 @@ The Kotlin code is Roadtrip's own, in `apps/roadtrip/android/` (given to dx by
 (`B2System`, `B2Live`) without copying its code. The Kotlin shell `apps/roadtrip-android`
 and the program `roadtrip-node` go away: dx builds the whole APK.
 
+### The voice commands' models
+
+The Vosk library for Android reads a model from a folder: the model of the phone's
+language is copied once from the APK's assets into the app's private storage, at the
+first use of a voice command (`StorageService.unpack`), and again only after an update.
+It takes about 50 MB of storage per language and some seconds, in the background: the
+map shows before (A7), and a voice command said meanwhile gets the earcon « not ready ».
+The APK with both models weighs about 120 MB (models 83 MB, libraries, page); the build
+writes its size.
+
 ### The voice on the air
 
 Web and Android riders of one group hear each other: both send the same frames.
@@ -67,7 +77,7 @@ Each requirement has a check.
 | A9 | The ride goes on with the screen locked (position and voice). | Phone: screen locked 5 min while riding; the other rider still sees the position and hears the voice. |
 | A10 | The headset buttons reach the app (talk, voice command). | Phone, with a Bluetooth headset. |
 | A11 | The phone's voice reads the texts while riding. | Phone. |
-| A12 | One APK for phones (arm64-v8a) and emulators (x86_64), loadable on phones with 16 KB pages. | Build: `tools/android-build.sh` lists `lib/arm64-v8a` and `lib/x86_64` in the APK and checks that each `.so` has LOAD segments aligned on 16 KB (`readelf -l`). |
+| A12 | One APK for phones (arm64-v8a) and emulators (x86_64), loadable on phones with 16 KB pages. | Build: the Rust library is linked with `-z max-page-size=16384` (the NDK r27 does not align on 16 KB by default; r28 does). `tools/android-build.sh` then lists `lib/arm64-v8a` and `lib/x86_64` in the APK, checks that each `.so` has LOAD segments aligned on 16 KB (`readelf -l`), and that the APK keeps them aligned on 16 KB (`zipalign -c -P 16 -v 4`). |
 | A13 | An update keeps the node's identity and groups. | Native group: a node started again on its folder has the same identity and groups. Android keeps the app's storage on an update signed with the same key (section 2). |
 | A14 | A refused permission (position or microphone) gives one line that says what does not work; the rest works. | Phone: refuse each permission in turn. |
 | A15 | Uninstalling leaves nothing of the rider on the phone: identity, groups, map regions, metrology log. | Phone: after uninstalling, the app's folders are gone (Android deletes the app's private storage; section 2). Code: nothing is written outside the app's private storage. |
@@ -78,11 +88,11 @@ Each requirement has a check.
 | --- | --- | --- | --- |
 | B2 libraries (`b2-app-node`, `b2-app-core`) | nodus-retis commit `3ab31c52` | `apps/roadtrip/Cargo.toml` (git, `rev`) | The same functions as the NodusRetis app (`own_node`, trait `Network`) |
 | Rust dependencies | as locked | `apps/roadtrip/Cargo.lock` (`--locked`) | |
-| dioxus, dioxus-cli | 0.7.x of the lock file; dx of the same version | `apps/roadtrip/Cargo.lock`, `tools/android-build.sh` | https://dioxuslabs.com/learn/0.7/ |
+| dioxus, dioxus-cli | 0.7.10 (the lock file); dx 0.7.10 | `apps/roadtrip/Cargo.lock`, `tools/android-build.sh` (installs dx of the lock file's version) | https://dioxuslabs.com/learn/0.7/ |
 | Android project of dx (Android Gradle plugin, Kotlin, Gradle) | 8.7.0, 2.0.20, 9.1.0 | made by dioxus-cli 0.7.10 | https://developer.android.com/build/releases/past-releases/agp-8-7-0-release-notes : Gradle 8.9 or later, JDK 17, API level 35 at most |
 | Android NDK | 27.2.12479018 (r27c) | `tools/android-build.sh` | https://developer.android.com/ndk/downloads/revision_history |
 | Vosk for Android | `com.alphacephei:vosk-android` 0.3.75, with JNA 5.18.1 (Apache-2.0) | `android/` Gradle dependency | https://alphacephei.com/vosk/android ; its `.so` files are aligned on 16 KB (A12) |
-| Vosk models | small-fr-0.22, small-en-us-0.15 | `tools/vosk-models.py` | The same model files as the web; the web gets them as `.tar.gz` (vosk-browser), Android unpacked in the app's assets |
+| Vosk models | small-fr-0.22 (zip 42 MB), small-en-us-0.15 (zip 41 MB), from https://alphacephei.com/vosk/models | `tools/vosk-models.py`, with the SHA-256 of each zip, checked at each use | The same model files as the web; the web gets them as `.tar.gz` (vosk-browser), Android in the APK's assets |
 
 The Android functions used, and the page that justifies each:
 
@@ -135,6 +145,10 @@ The Android functions used, and the page that justifies each:
 - Test builds (the artifact of the workflow) are signed with the test key of the build
   machine, given in its environment (`ROADTRIP_KEYSTORE`); a phone that has a test build
   takes only test builds as updates.
+- A build of a branch may have a smaller `versionCode` than the version installed:
+  Android then refuses to install it over. The test installs a branch build after
+  uninstalling the app (`adb uninstall org.nodusretis.roadtrip`, which deletes the test
+  node); a rider installs only builds of `main`.
 - A published version is signed by the publisher, with the publisher's key, which the
   publisher keeps and saves. That key is never on a build machine.
 

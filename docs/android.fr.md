@@ -32,6 +32,16 @@ NodusRetis (`B2System`, `B2Live`) sans copier son code. La coquille Kotlin
 `apps/roadtrip-android` et le programme `roadtrip-node` disparaissent : dx construit toute
 l'APK.
 
+### Les modèles des commandes vocales
+
+La bibliothèque Vosk pour Android lit un modèle dans un dossier : le modèle de la langue du
+téléphone est copié une fois depuis les ressources de l'APK vers le stockage privé de
+l'application, au premier usage d'une commande vocale (`StorageService.unpack`), puis
+seulement après une mise à jour. Cela prend environ 50 Mo de stockage par langue et
+quelques secondes, en arrière-plan : la carte s'affiche avant (A7), et une commande dite
+pendant ce temps reçoit le son « pas prêt ». L'APK avec les deux modèles pèse environ
+120 Mo (modèles 83 Mo, bibliothèques, page) ; la construction écrit sa taille.
+
 ### La voix sur les ondes
 
 Les motards web et Android d'un même groupe s'entendent : tous envoient les mêmes trames.
@@ -69,7 +79,7 @@ Chaque exigence a un contrôle.
 | A9 | Le trajet continue écran verrouillé (position et voix). | Téléphone : écran verrouillé 5 min en roulant ; l'autre motard voit encore la position et entend la voix. |
 | A10 | Les boutons du casque arrivent à l'application (parler, commande vocale). | Téléphone, avec un casque Bluetooth. |
 | A11 | La voix du téléphone lit les textes en roulant. | Téléphone. |
-| A12 | Une seule APK pour les téléphones (arm64-v8a) et les émulateurs (x86_64), qui se charge sur les téléphones à pages de 16 Ko. | Construction : `tools/android-build.sh` liste `lib/arm64-v8a` et `lib/x86_64` dans l'APK et vérifie que chaque `.so` a des segments LOAD alignés sur 16 Ko (`readelf -l`). |
+| A12 | Une seule APK pour les téléphones (arm64-v8a) et les émulateurs (x86_64), qui se charge sur les téléphones à pages de 16 Ko. | Construction : la bibliothèque Rust est liée avec `-z max-page-size=16384` (le NDK r27 n'aligne pas sur 16 Ko par défaut ; r28 le fait). `tools/android-build.sh` liste ensuite `lib/arm64-v8a` et `lib/x86_64` dans l'APK, vérifie que chaque `.so` a des segments LOAD alignés sur 16 Ko (`readelf -l`), et que l'APK les garde alignées sur 16 Ko (`zipalign -c -P 16 -v 4`). |
 | A13 | Une mise à jour garde l'identité et les groupes du nœud. | Groupe natif : un nœud redémarré sur son dossier a la même identité et les mêmes groupes. Android garde le stockage de l'application lors d'une mise à jour signée avec la même clé (section 2). |
 | A14 | Une autorisation refusée (position ou micro) donne une ligne qui dit ce qui ne marche pas ; le reste marche. | Téléphone : refuser chaque autorisation tour à tour. |
 | A15 | La désinstallation ne laisse rien du motard sur le téléphone : identité, groupes, régions de carte, journal de métrologie. | Téléphone : après désinstallation, les dossiers de l'application ont disparu (Android efface le stockage privé de l'application ; section 2). Code : rien n'est écrit hors du stockage privé de l'application. |
@@ -80,11 +90,11 @@ Chaque exigence a un contrôle.
 | --- | --- | --- | --- |
 | Bibliothèques B2 (`b2-app-node`, `b2-app-core`) | commit nodus-retis `3ab31c52` | `apps/roadtrip/Cargo.toml` (git, `rev`) | Les mêmes fonctions que l'application NodusRetis (`own_node`, trait `Network`) |
 | Dépendances Rust | celles du verrou | `apps/roadtrip/Cargo.lock` (`--locked`) | |
-| dioxus, dioxus-cli | 0.7.x du verrou ; dx de la même version | `apps/roadtrip/Cargo.lock`, `tools/android-build.sh` | https://dioxuslabs.com/learn/0.7/ |
+| dioxus, dioxus-cli | 0.7.10 (le verrou) ; dx 0.7.10 | `apps/roadtrip/Cargo.lock`, `tools/android-build.sh` (installe dx de la version du verrou) | https://dioxuslabs.com/learn/0.7/ |
 | Projet Android de dx (plugin Gradle Android, Kotlin, Gradle) | 8.7.0, 2.0.20, 9.1.0 | fait par dioxus-cli 0.7.10 | https://developer.android.com/build/releases/past-releases/agp-8-7-0-release-notes : Gradle 8.9 ou plus, JDK 17, niveau d'API 35 au plus |
 | NDK Android | 27.2.12479018 (r27c) | `tools/android-build.sh` | https://developer.android.com/ndk/downloads/revision_history |
 | Vosk pour Android | `com.alphacephei:vosk-android` 0.3.75, avec JNA 5.18.1 (Apache-2.0) | dépendance Gradle de `android/` | https://alphacephei.com/vosk/android ; ses `.so` sont alignées sur 16 Ko (A12) |
-| Modèles Vosk | small-fr-0.22, small-en-us-0.15 | `tools/vosk-models.py` | Les mêmes fichiers de modèle que le web ; le web les reçoit en `.tar.gz` (vosk-browser), Android dépliés dans les ressources de l'application |
+| Modèles Vosk | small-fr-0.22 (zip 42 Mo), small-en-us-0.15 (zip 41 Mo), depuis https://alphacephei.com/vosk/models | `tools/vosk-models.py`, avec la SHA-256 de chaque zip, vérifiée à chaque usage | Les mêmes fichiers de modèle que le web ; le web les reçoit en `.tar.gz` (vosk-browser), Android dans les ressources de l'APK |
 
 Les fonctions d'Android utilisées, et la page qui justifie chacune :
 
@@ -138,6 +148,11 @@ Les fonctions d'Android utilisées, et la page qui justifie chacune :
   la machine de construction, donnée par son environnement (`ROADTRIP_KEYSTORE`) ; un
   téléphone qui a une construction d'essai n'accepte que des constructions d'essai en mise
   à jour.
+- Une construction d'une branche peut avoir un `versionCode` plus petit que la version
+  installée : Android refuse alors de l'installer par-dessus. L'essai installe une
+  construction de branche après avoir désinstallé l'application (`adb uninstall
+  org.nodusretis.roadtrip`, ce qui efface le nœud d'essai) ; un motard n'installe que des
+  constructions de `main`.
 - Une version publiée est signée par l'éditeur, avec sa clé, qu'il garde et sauvegarde.
   Cette clé n'est jamais sur une machine de construction.
 
