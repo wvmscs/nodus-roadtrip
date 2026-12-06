@@ -7,7 +7,7 @@ smartphone et sur tablette. Elle utilise le réseau B2 (NodusRetis). En roulage,
 n'échange que du son, par le casque Bluetooth du motard. À l'arrêt, elle montre la carte et
 les messages.
 
-Ce document est une proposition. Les points marqués « Q » attendent une décision.
+Ce document est une proposition. Les décisions déjà prises sont au § 11.
 
 ## 1. Fonctions
 
@@ -32,7 +32,7 @@ Ce document est une proposition. Les points marqués « Q » attendent une déci
 | P1 | **Le cœur B2 reste aussi petit que possible.** Roadtrip est une application au-dessus de B2. Tout ce qui est propre à Roadtrip est dans l'application et dans son dépôt. Le cœur B2 n'est pas la somme des applications. |
 | P2 | **Un seul cœur B2 par appareil.** Une identité, des contacts et des groupes communs à toutes les applications B2 de l'appareil. |
 | P3 | **Rien ne quitte l'appareil sans chiffrement de bout en bout.** Position et voix sont lisibles par les membres du groupe seulement. Tor est activé par défaut. |
-| P4 | **En roulage, le son seulement.** Pas de texte ni d'image à l'écran au-dessus du seuil de vitesse. |
+| P4 | **En roulage, le son seulement.** Pas de texte ni d'image à l'écran au-dessus du seuil de vitesse, sauf en mode passager. |
 | P5 | **Mêmes fonctions sur toutes les plateformes** de l'application (iOS, Android ; ordinateur et page web pour les participants qui ne roulent pas). |
 | P6 | **Aucune valeur en dur.** Seuils et fréquences sont des réglages, avec une valeur par défaut. |
 
@@ -59,7 +59,11 @@ Roadtrip s'en sert pour la position, le point de ralliement et l'état « en rou
 membre. D'autres applications peuvent s'en servir pour leurs propres données. Les
 applications bitchat ignorent ce contenu.
 
-B2 n'ajoute rien d'autre pour Roadtrip.
+Pour Roadtrip, B2 n'ajoute rien d'autre.
+
+Les **boîtiers ESP32** étendent le réseau Bluetooth : ils servent de passerelles Wi-Fi ad hoc
+ou LoRa entre les motos. C'est une extension générique du réseau B2, utile à toutes les
+applications. Elle se fait dans B2, à part de Roadtrip.
 
 ## 5. Ce que contient l'application
 
@@ -94,6 +98,8 @@ code.
 3. L'application passe en roulage après quelques secondes au-dessus du seuil. Elle passe à
    l'arrêt après un temps plus long en dessous. Ainsi, un feu rouge ne change pas le mode.
 4. Un bouton force le roulage ou l'arrêt.
+5. **Mode passager** : un passager peut lever la limite « son seulement ». Il voit alors
+   l'écran complet en roulage.
 
 ### 6.3 Casque Bluetooth
 
@@ -146,7 +152,8 @@ code.
 
 1. « Privé Paul » lance un appel privé, chiffré de bout en bout.
 2. Un appel reçu est annoncé : « Paul appelle ». Le bouton du casque ou « réponds » le prend.
-3. Pendant l'échange privé, la voix du groupe est coupée (voir Q7).
+3. Pendant l'échange privé, la voix du groupe est atténuée. Le micro sert seulement à
+   l'échange privé.
 4. « Retour groupe », ou la fin de l'appel, ramène au groupe. Un son distinct le confirme.
 
 ### 6.8 Autres appareils B2
@@ -177,6 +184,15 @@ code.
 1. En roulage, l'application met le cœur B2 en mode Plein.
 2. À l'arrêt, le GPS est lu moins souvent et le cœur revient en mode Auto.
 
+### 6.12 Métrologie
+
+1. Le mode métrologie enregistre un journal des événements, pour analyser le roadtrip
+   après coup : passages roulage/arrêt, liens (Bluetooth, Internet), latence de la voix,
+   pertes, batterie, commandes vocales reconnues ou non.
+2. Il est activé par défaut dans les premières versions. C'est un réglage.
+3. Le journal reste sur l'appareil, chiffré. Il part seulement si l'utilisateur l'exporte.
+   La commande panic l'efface.
+
 ## 7. Cœur B2 partagé
 
 | Appareil | Fonctionnement |
@@ -203,7 +219,8 @@ simulés qui rejouent une trace GPS.
 4. **Son** : casque Bluetooth, voix du groupe, sons et lecture des textes en roulage.
 5. **Voix** : commandes vocales, confirmations, échange privé et retour au groupe.
 6. **Cœur partagé** : Android, puis iOS.
-7. **Essai en convoi** : trois motos et un participant sur ordinateur.
+7. **Essai en convoi** : trois motos et un participant sur ordinateur, mode métrologie
+   actif. Casques : Shoei avec Sena, et oreillettes Bluetooth Apple.
 
 ## 10. Limites connues
 
@@ -211,19 +228,19 @@ simulés qui rejouent une trace GPS.
 | --- | --- | --- |
 | Latence de la voix à travers Tor (hypothèse : 0,5 à 1 s, à mesurer) | Gêne en interphone ouvert | Alternat par défaut ; mesh Bluetooth quand les motos sont proches |
 | Portée Bluetooth entre motos en mouvement (inconnue, à mesurer) | Le mesh seul ne suffit pas | Internet mobile comme lien principal |
-| Les ESP32-S3 et C6 n'ont pas de Bluetooth Classic | Pas de boîtier B2 couplé au casque avec ces puces | Le smartphone reste l'appareil du motard |
+| Les ESP32-S3 et C6 n'ont pas de Bluetooth Classic | Pas de boîtier B2 couplé au casque avec ces puces | Le smartphone reste l'appareil audio du motard ; les boîtiers servent de passerelles (§ 4) |
 | Sécurité routière | Toute interaction en roulage distrait | Son seulement, commandes courtes, bouton du casque |
 
-## 11. Questions ouvertes
+## 11. Décisions
 
-| N° | Question | Proposition |
+| N° | Question | Décision |
 | --- | --- | --- |
 | Q1 | Une application séparée dans les stores, ou un mode de l'application NodusRetis ? | Une application séparée, Roadtrip, qui partage le cœur B2 |
 | Q2 | Voix du groupe : alternat, interphone ouvert, ou les deux ? | Les deux ; alternat par défaut |
-| Q3 | Un passager peut-il lever la limite « son seulement » ? | |
+| Q3 | Un passager peut-il lever la limite « son seulement » ? | Oui (mode passager) |
 | Q4 | Cartes : régions téléchargées avant le départ, ou cartes en ligne à travers Tor ? | Régions téléchargées |
 | Q5 | Fréquence d'envoi de la position en roulage, par défaut ? | 30 s |
 | Q6 | Commandes vocales : bouton du casque, ou mot de réveil ? | Bouton du casque |
-| Q7 | Pendant un échange privé, la voix du groupe est-elle coupée ou atténuée ? | Coupée |
-| Q8 | La latence de la voix à travers Tor est-elle acceptable ? | À mesurer à l'étape 4 |
-| Q9 | Quels casques pour les essais (marque, modèle) ? | |
+| Q7 | Pendant un échange privé, la voix du groupe est-elle coupée ou atténuée ? | Atténuée ; le micro sert seulement à l'échange privé |
+| Q8 | La latence de la voix à travers Tor est-elle acceptable ? | Oui ; mesurée à l'étape 4 |
+| Q9 | Quels casques pour les essais ? | Shoei avec Sena ; oreillettes Bluetooth Apple |

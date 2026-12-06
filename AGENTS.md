@@ -17,8 +17,9 @@ short:
    B2 is used through its libraries, by a git dependency pinned to a commit of nodus-retis;
    never copy its code here. A need in B2 is a generic function, proposed in nodus-retis.
 5. **Secrets only through the environment**: never in code, config, tests, logs or commits.
-6. **Position and voice are personal data**: never in logs, issues or test data from a real
-   person; test tracks are synthetic.
+6. **Position and voice are personal data**: never in issues, commits or test data from a
+   real person; test tracks are synthetic. The metrology log stays on the device unless its
+   user exports it.
 7. **No code before the owner approves the design** (`docs/design.md`).
 8. **CI never starts by itself.** Nothing is compiled on the owner's Mac
    without the owner's agreement.

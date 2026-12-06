@@ -6,7 +6,7 @@ NodusRetis Roadtrip is an app for riders in a group. It runs on smartphones and 
 uses the B2 network (NodusRetis). While riding, it exchanges only sound, through the rider's
 Bluetooth headset. When stopped, it shows the map and the messages.
 
-This document is a proposal. The items marked « Q » wait for a decision.
+This document is a proposal. The decisions already made are in § 11.
 
 ## 1. Functions
 
@@ -28,7 +28,7 @@ This document is a proposal. The items marked « Q » wait for a decision.
 | P1 | **The B2 core stays as small as possible.** Roadtrip is an app on top of B2. All that is specific to Roadtrip is in the app and in its repository. The B2 core is not the sum of the apps. |
 | P2 | **One B2 core per device.** One identity, and contacts and groups shared by all the B2 apps of the device. |
 | P3 | **Nothing leaves the device without end-to-end encryption.** Only the members of the group can read the position and the voice. Tor is on by default. |
-| P4 | **While riding, sound only.** No text or picture on the screen above the speed threshold. |
+| P4 | **While riding, sound only.** No text or picture on the screen above the speed threshold, except in passenger mode. |
 | P5 | **The same functions on all the platforms** of the app (iOS, Android; computer and web page for the participants who do not ride). |
 | P6 | **No fixed value in the code.** Thresholds and rates are settings, with a default value. |
 
@@ -53,7 +53,11 @@ the apps with the same identifier. B2 does not interpret this content.
 Roadtrip uses it for the position, the meeting point and the « riding » state of a member.
 Other apps can use it for their own data. The bitchat apps ignore this content.
 
-B2 adds nothing else for Roadtrip.
+For Roadtrip, B2 adds nothing else.
+
+The **ESP32 boxes** extend the Bluetooth network: they are ad hoc Wi-Fi or LoRa gateways
+between the motorcycles. This is a generic extension of the B2 network, useful to all the
+apps. It is done in B2, apart from Roadtrip.
 
 ## 5. What the app contains
 
@@ -86,6 +90,8 @@ The app depends on the B2 libraries at a fixed version. It does not copy their c
 3. The app goes to riding after some seconds above the threshold. It goes to stopped after a
    longer time below it. Thus, a red light does not change the mode.
 4. A button forces riding or stopped.
+5. **Passenger mode**: a passenger can lift the « sound only » limit. The passenger then
+   sees the full screen while riding.
 
 ### 6.3 Bluetooth headset
 
@@ -139,7 +145,8 @@ The app depends on the B2 libraries at a fixed version. It does not copy their c
 
 1. « Private Paul » starts a private call, end-to-end encrypted.
 2. An incoming call is announced: « Paul calls ». The headset button or « answer » takes it.
-3. During the private exchange, the group voice is muted (see Q7).
+3. During the private exchange, the group voice is lowered. The microphone is used only for
+   the private exchange.
 4. « Back to group », or the end of the call, goes back to the group. A distinct sound
    confirms it.
 
@@ -169,6 +176,15 @@ The app depends on the B2 libraries at a fixed version. It does not copy their c
 1. While riding, the app puts the B2 core in Full mode.
 2. When stopped, the GPS is read less often and the core goes back to Auto mode.
 
+### 6.12 Metrology
+
+1. The metrology mode records a log of events, to analyse the roadtrip afterwards: changes
+   between riding and stopped, links (Bluetooth, Internet), voice latency, losses, battery,
+   voice commands recognised or not.
+2. It is on by default in the first versions. It is a setting.
+3. The log stays on the device, encrypted. It leaves the device only if the user exports it.
+   The panic command erases it.
+
 ## 7. Shared B2 core
 
 | Device | Operation |
@@ -195,7 +211,8 @@ replay a GPS track.
 4. **Sound**: Bluetooth headset, group voice, sounds and reading of texts while riding.
 5. **Voice**: voice commands, confirmations, private exchange and back to the group.
 6. **Shared core**: Android, then iOS.
-7. **Convoy test**: three motorcycles and one participant on a computer.
+7. **Convoy test**: three motorcycles and one participant on a computer, metrology mode on.
+   Headsets: Shoei with Sena, and Apple Bluetooth earphones.
 
 ## 10. Known limits
 
@@ -203,19 +220,19 @@ replay a GPS track.
 | --- | --- | --- |
 | Voice latency through Tor (assumption: 0.5 to 1 s, to measure) | Hinders the open intercom | Push to talk by default; Bluetooth mesh when the motorcycles are near |
 | Bluetooth range between moving motorcycles (unknown, to measure) | The mesh alone is not sufficient | Mobile Internet as the main link |
-| The ESP32-S3 and C6 have no Bluetooth Classic | No B2 box paired with the headset on these chips | The smartphone stays the rider's device |
+| The ESP32-S3 and C6 have no Bluetooth Classic | No B2 box paired with the headset on these chips | The smartphone stays the rider's audio device; the boxes are gateways (§ 4) |
 | Road safety | Any interaction while riding distracts | Sound only, short commands, headset button |
 
-## 11. Open questions
+## 11. Decisions
 
-| No. | Question | Proposal |
+| No. | Question | Decision |
 | --- | --- | --- |
 | Q1 | A separate app in the stores, or a mode of the NodusRetis app? | A separate app, Roadtrip, that shares the B2 core |
 | Q2 | Group voice: push to talk, open intercom, or both? | Both; push to talk by default |
-| Q3 | Can a passenger lift the « sound only » limit? | |
+| Q3 | Can a passenger lift the « sound only » limit? | Yes (passenger mode) |
 | Q4 | Maps: regions downloaded before departure, or online maps through Tor? | Downloaded regions |
 | Q5 | Default rate of sending the position while riding? | 30 s |
 | Q6 | Voice commands: headset button, or wake word? | Headset button |
-| Q7 | During a private exchange, is the group voice muted or lowered? | Muted |
-| Q8 | Is the voice latency through Tor acceptable? | To measure at step 4 |
-| Q9 | Which headsets for the tests (make, model)? | |
+| Q7 | During a private exchange, is the group voice muted or lowered? | Lowered; the microphone is used only for the private exchange |
+| Q8 | Is the voice latency through Tor acceptable? | Yes; measured at step 4 |
+| Q9 | Which headsets for the tests? | Shoei with Sena; Apple Bluetooth earphones |
