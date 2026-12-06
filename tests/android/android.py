@@ -4,7 +4,7 @@
 
     android.py <DevTools of rt-a> <DevTools of rt-b> <channel> <screenshots folder>
 
-Each phone shows the Roadtrip page in its web view, served by the NodusRetis app's node.
+Each phone shows the Roadtrip page in its web view, served by Roadtrip's own node.
 The test joins both nodes to the channel (password RT_PASSWORD, through the page's API,
 as the app's user would), then checks the page as on the web: the other member, the
 phone's voice, the group voice. Prints `RA-xx PASSED/FAILED` lines; exits 1 if one failed.
@@ -28,7 +28,7 @@ def verdict(rt, label, ok):
 
 
 def page_of(browser, name, errors):
-    """The Roadtrip page in the phone's web view, once NodusRetis serves it."""
+    """The Roadtrip page in the phone's web view, once Roadtrip's node serves it."""
     for _ in range(60):
         for ctx in browser.contexts:
             for page in ctx.pages:
@@ -67,7 +67,7 @@ with sync_playwright() as p:
     a, b = pages["a"], pages["b"]
     verdict(
         "RA-01",
-        "on each phone, NodusRetis serves the Roadtrip page and logs it in (no code to type)",
+        "on each phone, Roadtrip's node serves the page and logs it in (no code to type)",
         a is not None and b is not None,
     )
     if a is None or b is None:

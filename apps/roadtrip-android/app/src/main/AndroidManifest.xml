@@ -3,13 +3,12 @@
 SPDX-FileCopyrightText: 2026 William VITAL, FR (wvmscs)
 SPDX-License-Identifier: GPL-3.0-or-later
 
-Roadtrip on Android. The B2 node is the NodusRetis app's: Roadtrip binds to its partner
-service (permission PARTNER, reserved to apps of the same publisher) and shows the page
-that it serves. The position and the microphone are asked when the page needs them; the
-foreground service keeps the ride going with the screen locked.
+Roadtrip on Android, with its own B2 node (the library roadtrip_node), which serves the
+page to the app's web view on the loopback (hence usesCleartextTraffic). The position and
+the microphone are asked when the page needs them; the foreground service keeps the ride
+going with the screen locked.
 -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <uses-permission android:name="org.nodusretis.permission.PARTNER" />
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
@@ -21,10 +20,6 @@ foreground service keeps the ride going with the screen locked.
     <uses-permission android:name="android.permission.WAKE_LOCK" />
 
     <queries>
-        <!-- The NodusRetis app (its lab build too), found by its partner service. -->
-        <intent>
-            <action android:name="org.nodusretis.action.PARTNER_PAGE" />
-        </intent>
         <intent>
             <action android:name="android.intent.action.TTS_SERVICE" />
         </intent>

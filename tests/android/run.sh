@@ -2,13 +2,13 @@
 # SPDX-FileCopyrightText: 2026 William VITAL, FR (wvmscs)
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
-# Roadtrip on two Android phones (emulators), with the NodusRetis app's node on each.
+# Roadtrip on two Android phones (emulators), each with Roadtrip's own node.
 #
 #   tests/android/run.sh <roadtrip.apk> <screenshots folder>
 #
 # ROADTRIP_DEVICES: the adb serials of the two phones (« emulator-5554,emulator-5556 »).
-# Each phone has the NodusRetis app, signed with the key of the Roadtrip APK, opened once
-# (its node has an identity). ANDROID_HOME: the SDK (adb). The APK is a test build
+# The two nodes meet through the Internet (Nostr relays, through Tor), as on the road.
+# ANDROID_HOME: the SDK (adb). The APK is a test build
 # (ROADTRIP_WEB_DEBUG=1): the test drives its page through the Chrome DevTools protocol.
 #
 # Each phone gets a synthetic position (two points 1.4 km apart in Florence), never a
@@ -50,8 +50,6 @@ for n in a b; do
   d="${dev[$n]}"
   echo "== rt-$n on $d"
   adb -s "$d" wait-for-device
-  adb -s "$d" shell pm list packages | grep -q 'org.nodusretis.b2' \
-    || { echo "$d: no NodusRetis app" >&2; exit 1; }
   adb -s "$d" install -r "$apk" >/dev/null
   for p in ACCESS_FINE_LOCATION RECORD_AUDIO POST_NOTIFICATIONS; do
     adb -s "$d" shell pm grant "$pkg" "android.permission.$p" 2>/dev/null || true

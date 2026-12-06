@@ -10,3 +10,5 @@ apps/roadtrip-android/app/src/main/assets/
 apps/roadtrip-android/.gradle/
 apps/roadtrip-android/build/
 apps/roadtrip-android/app/build/
+apps/roadtrip-android/app/src/main/jniLibs/
+apps/roadtrip-android/node/Cargo.lock

@@ -193,13 +193,12 @@ code.
 3. Le journal reste sur l'appareil, chiffré. Il part seulement si l'utilisateur l'exporte.
    La commande panic l'efface.
 
-## 7. Cœur B2 partagé
+## 7. Cœur B2 sur chaque appareil
 
 | Appareil | Fonctionnement |
 | --- | --- |
 | Ordinateur | Le service B2 de l'ordinateur, comme pour les applications NodusRetis. |
-| Android | Si l'application NodusRetis est installée, Roadtrip se relie à son cœur. La liaison est réservée aux applications signées par le même éditeur. Sinon, Roadtrip a son propre cœur. |
-| iOS | Deux applications ne peuvent pas partager un processus. Elles partagent le dossier de données du même éditeur. Un seul cœur fonctionne à la fois ; en roulage, c'est celui de Roadtrip. Identité, contacts et groupes restent les mêmes. |
+| Android et iOS | Roadtrip a son propre cœur, à part de l'application NodusRetis si elle est installée. Chaque application a sa propre identité. Une synchronisation entre les deux cœurs, au seul bénéfice de l'utilisateur, pourra être étudiée plus tard. |
 
 ## 8. Dépôt et publication
 
@@ -218,7 +217,7 @@ simulés qui rejouent une trace GPS.
 3. **Position** : GPS avec accord, roulage/arrêt, position partagée, carte, guidage.
 4. **Son** : casque Bluetooth, voix du groupe, sons et lecture des textes en roulage.
 5. **Voix** : commandes vocales, confirmations, échange privé et retour au groupe.
-6. **Cœur partagé** : Android, puis iOS.
+6. **Téléphones** : Roadtrip avec son propre cœur, Android puis iOS.
 7. **Essai en convoi** : trois motos et un participant sur ordinateur, mode métrologie
    actif. Casques : Shoei avec Sena, et oreillettes Bluetooth Apple.
 

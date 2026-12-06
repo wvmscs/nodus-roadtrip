@@ -8,9 +8,11 @@
 # must not run code from forks.
 #
 # Needs the self-hosted Linux runner with the label `roadtrip`, with in its environment
-# (the runner's .env file): ANDROID_HOME (the SDK), JAVA_HOME (JDK 17), and the signing key
-# of the NodusRetis app installed on the phones: ROADTRIP_KEYSTORE, ROADTRIP_KEYSTORE_PASS,
-# ROADTRIP_KEY_ALIAS. The APK is a test build (its page can be driven over adb).
+# (the runner's .env file): ANDROID_HOME (the SDK, with an NDK), JAVA_HOME (JDK 17), the
+# signing key: ROADTRIP_KEYSTORE, ROADTRIP_KEYSTORE_PASS, ROADTRIP_KEY_ALIAS, and, when the
+# B2 libraries come from a repository on that machine, B2_SRC (tools/node-cargo.sh).
+# The APK is a test build (its page can be driven over adb); it is kept as the run's
+# artifact « android », to download from the run's page.
 name: Android
 
 on:

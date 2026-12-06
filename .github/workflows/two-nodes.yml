@@ -9,7 +9,9 @@
 # Needs a self-hosted Linux runner with the label `roadtrip`, with Rust (rustup, in
 # ~/.cargo/bin), Python 3 and curl,
 # and the variable B2 in its environment (the runner's .env file): the path of the `b2`
-# binary to test, kept up to date on that machine. Nothing of B2 is built here.
+# binary to test, kept up to date on that machine. Nothing of B2 is built here, except,
+# with the input `phone_node`, Roadtrip's own node of the phones (tools/node-cargo.sh,
+# with B2_SRC from the same .env file when it is set), which then plays rt-a.
 #
 # The last step trims the app's build folders: outputs not used for 2 days, then the
 # oldest ones until each folder is below 30 GB (cargo-sweep).
@@ -17,6 +19,11 @@ name: Two nodes
 
 on:
   workflow_dispatch:
+    inputs:
+      phone_node:
+        description: "rt-a is Roadtrip's own node of the phones (roadtrip-node)"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -35,6 +42,11 @@ jobs:
       # in ~/.cargo/bin.
       - name: Rust of the user
         run: echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+      - name: Roadtrip's node of the phones, for this computer
+        if: inputs.phone_node
+        run: |
+          tools/node-cargo.sh build --release --bin roadtrip-node
+          echo "ROADTRIP_NODE=$GITHUB_WORKSPACE/apps/roadtrip-android/node/target/release/roadtrip-node" >> "$GITHUB_ENV"
       - name: Test between two nodes
         run: tests/two-nodes/run.sh "$RUNNER_TEMP/shots"
       - name: Screenshots
@@ -48,7 +60,7 @@ jobs:
         if: always()
         run: |
           command -v cargo-sweep >/dev/null || cargo install --locked cargo-sweep
-          for p in "$GITHUB_WORKSPACE" "$GITHUB_WORKSPACE/apps/roadtrip"; do
+          for p in "$GITHUB_WORKSPACE" "$GITHUB_WORKSPACE/apps/roadtrip" "$GITHUB_WORKSPACE/apps/roadtrip-android/node"; do
             [[ -d "$p/target" ]] || continue
             cargo sweep --time 2 "$p" | tail -n 1
             cargo sweep --maxsize 30GB "$p" | tail -n 1

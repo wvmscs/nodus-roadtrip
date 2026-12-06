@@ -10,6 +10,10 @@
 #
 # Inputs
 #   B2           the `b2` binary to test (built from wvmscs/nodus-retis, release).
+#   ROADTRIP_NODE  optional: the node that Roadtrip carries on phones, built for this
+#                computer (apps/roadtrip-android/node, program roadtrip-node). rt-a is
+#                then this node, as on a phone (it serves the page itself), and rt-b a
+#                `b2` node with `b2 web`.
 #   PLAYWRIGHT_PYTHON  optional: a Python that has Playwright; otherwise one is made in
 #                target/two-nodes/venv.
 #   <screenshots folder>  default: target/two-nodes/shots.
@@ -82,11 +86,27 @@ has_peer() {
   q "$1" peers | python3 -c 'import json,sys; sys.exit(0 if any(p["nickname"]==sys.argv[1] for p in json.load(sys.stdin)) else 1)' "$2" 2>/dev/null
 }
 
+declare -A web_port
 echo "== nodes rt-a and rt-b (direct transport on the loopback)"
-node a init --nickname rt-a >/dev/null
+if [[ -n "${ROADTRIP_NODE:-}" ]]; then
+  # rt-a is Roadtrip's own node, as on a phone: it serves the page at a port and with a
+  # code of its own, which it writes out.
+  "$ROADTRIP_NODE" --data "$work/a" --page "$page" --nickname rt-a \
+    --listen "127.0.0.1:$direct" --no-internet >"$work/a.log" 2>&1 &
+  pids+=($!)
+  started() { grep -q '^code ' "$work/a.log"; }
+  wait_for 60 started || { echo "roadtrip-node does not start"; cat "$work/a.log"; exit 1; }
+  url_a="$(sed -n 's/^url //p' "$work/a.log")"
+  code_a="$(sed -n 's/^code //p' "$work/a.log")"
+  web_port[a]="${url_a##*:}"
+  web_port[a]="${web_port[a]%/}"
+  echo "rt-a: roadtrip-node, page on port ${web_port[a]}"
+else
+  node a init --nickname rt-a >/dev/null
+  node a run --listen "127.0.0.1:$direct" >"$work/a.log" 2>&1 &
+  pids+=($!)
+fi
 node b init --nickname rt-b >/dev/null
-node a run --listen "127.0.0.1:$direct" >"$work/a.log" 2>&1 &
-pids+=($!)
 sleep 2
 node b run --connect "127.0.0.1:$direct" >"$work/b.log" 2>&1 &
 pids+=($!)
@@ -96,8 +116,9 @@ wait_for 90 has_peer b rt-a || { echo "rt-b does not see rt-a"; tail -n 30 "$wor
 node b --json events >"$work/b-events.jsonl" 2>&1 &
 pids+=($!)
 
-declare -A web_port
-for n in a b; do
+webs=(a b)
+[[ -n "${ROADTRIP_NODE:-}" ]] && webs=(b)
+for n in "${webs[@]}"; do
   web_port[$n]=$(free_port)
   code_var="code_$n"
   B2_WEB_CODE="${!code_var}" node "$n" web --http --listen "127.0.0.1:${web_port[$n]}" \
@@ -105,7 +126,7 @@ for n in a b; do
   pids+=($!)
 done
 up() { curl -fsS -o /dev/null "http://127.0.0.1:${web_port[$1]}/"; }
-for n in a b; do wait_for 30 up "$n" || { echo "b2 web of rt-$n does not answer"; cat "$work/web-$n.log"; exit 1; }; done
+for n in a b; do wait_for 30 up "$n" || { echo "the page of rt-$n does not answer"; cat "$work/web-$n.log" "$work/$n.log" 2>/dev/null | tail -n 30; exit 1; }; done
 
 echo "== both nodes join $channel (with a password)"
 for n in a b; do

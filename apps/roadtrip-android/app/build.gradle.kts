@@ -1,8 +1,8 @@
 // SPDX-FileCopyrightText: 2026 William VITAL, FR (wvmscs)
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// The page comes from apps/roadtrip (dx bundle), copied into src/main/assets/b2-page by
-// tools/android-build.sh before this build: the NodusRetis app reads it there.
+// tools/android-build.sh puts before this build the page (apps/roadtrip, dx bundle) into
+// src/main/assets/b2-page, and the node (apps/roadtrip-android/node) into src/main/jniLibs.
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
