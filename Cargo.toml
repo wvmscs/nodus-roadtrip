@@ -3,6 +3,8 @@
 [workspace]
 resolver = "2"
 members = ["crates/*"]
+# The app is built per target with `dx`; it has its own Cargo.lock.
+exclude = ["apps/roadtrip"]
 
 [workspace.package]
 version = "0.1.0"

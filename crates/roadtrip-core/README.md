@@ -23,8 +23,13 @@ The rules of NodusRetis Roadtrip, without hardware, network or interface. Design
 - `sim`: a convoy on a synthetic route (riders, delays, Bluetooth range): the modes, the
   Bluetooth links that come and go with the distance, the positions sent and the
   guidance, tested together.
+- `trip`: the state of one rider during a trip. The GPS readings go in; the data to share
+  comes out at the rate of the mode, or at once when the mode changes. The data of the
+  other members goes in; their last positions, the meeting point and the guidance come
+  out. An old data received late does not undo a newer one; « hide my position » stops
+  the positions at once.
 
 ## Place in the app
 
-Used by the app's interface and device services (to come). It does not depend on B2: the
+Used by the app (`apps/roadtrip`). It does not depend on B2: the
 app gives the bytes of `wire` to the B2 core of the device.

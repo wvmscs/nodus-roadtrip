@@ -1,0 +1,13 @@
+# SPDX-FileCopyrightText: 2026 William VITAL, FR (wvmscs)
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# dioxus-cli settings. index.html loads the map scripts of public/ (copied as they are).
+[application]
+name = "roadtrip"
+
+[web.app]
+title = "NodusRetis Roadtrip"
+
+[bundle]
+identifier = "org.nodusretis.roadtrip"
+publisher = "wvmscs"

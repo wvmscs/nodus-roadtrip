@@ -1,0 +1,200 @@
+// SPDX-FileCopyrightText: 2026 William VITAL, FR (wvmscs)
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! The services of the device, in the browser: the clock, the language, the GPS, the
+//! voice that reads the guidance, the storage of the settings, and the map (MapLibre with
+//! a region file, public/map.js).
+
+use futures_channel::mpsc::UnboundedSender;
+use roadtrip_core::geo::Point;
+use roadtrip_core::motion::Fix;
+use roadtrip_core::Lang;
+use wasm_bindgen::prelude::*;
+use wasm_bindgen::JsCast;
+
+/// The time, in ms since 1970.
+pub fn now_ms() -> u64 {
+    js_sys::Date::now() as u64
+}
+
+/// The language of the browser: French when it starts with « fr », otherwise English.
+pub fn lang() -> Lang {
+    let language = web_sys::window()
+        .and_then(|w| w.navigator().language())
+        .unwrap_or_default();
+    if language.to_ascii_lowercase().starts_with("fr") {
+        Lang::Fr
+    } else {
+        Lang::En
+    }
+}
+
+/// Reads `text` aloud, after cutting what was being read.
+pub fn speak(text: &str, lang: Lang) {
+    let Some(synth) = web_sys::window().and_then(|w| w.speech_synthesis().ok()) else {
+        return;
+    };
+    let Ok(utterance) = web_sys::SpeechSynthesisUtterance::new_with_text(text) else {
+        return;
+    };
+    utterance.set_lang(match lang {
+        Lang::Fr => "fr-FR",
+        Lang::En => "en-GB",
+    });
+    synth.cancel();
+    synth.speak(&utterance);
+}
+
+fn storage() -> Option<web_sys::Storage> {
+    web_sys::window()?.local_storage().ok()?
+}
+
+/// A value kept on the device between two visits.
+pub fn load(key: &str) -> Option<String> {
+    storage()?.get_item(key).ok()?
+}
+
+pub fn save(key: &str, value: &str) {
+    if let Some(s) = storage() {
+        let _ = s.set_item(key, value);
+    }
+}
+
+/// What the GPS gives.
+pub enum GpsEvent {
+    Fix(Fix),
+    /// The user refused, or the GPS gave no position.
+    Error(String),
+}
+
+/// The GPS, followed until this value is dropped.
+pub struct Gps {
+    id: i32,
+    _ok: Closure<dyn FnMut(web_sys::Position)>,
+    _err: Closure<dyn FnMut(web_sys::PositionError)>,
+}
+
+impl Gps {
+    /// Asks the browser for the position (it asks the user the first time) and follows it.
+    pub fn start(tx: UnboundedSender<GpsEvent>) -> Result<Gps, String> {
+        let geo = web_sys::window()
+            .ok_or("no window")?
+            .navigator()
+            .geolocation()
+            .map_err(|_| "no GPS".to_string())?;
+        let ok_tx = tx.clone();
+        let ok = Closure::<dyn FnMut(web_sys::Position)>::new(move |p: web_sys::Position| {
+            let c = p.coords();
+            let fix = Fix {
+                t_ms: p.timestamp() as u64,
+                point: Point::new(c.latitude(), c.longitude()),
+                speed_mps: c.speed().filter(|s| s.is_finite()),
+                heading_deg: c.heading().filter(|h| h.is_finite()),
+            };
+            let _ = ok_tx.unbounded_send(GpsEvent::Fix(fix));
+        });
+        let err =
+            Closure::<dyn FnMut(web_sys::PositionError)>::new(move |e: web_sys::PositionError| {
+                let _ = tx.unbounded_send(GpsEvent::Error(e.message()));
+            });
+        let options = web_sys::PositionOptions::new();
+        options.set_enable_high_accuracy(true);
+        options.set_maximum_age(0);
+        let id = geo
+            .watch_position_with_error_callback_and_options(
+                ok.as_ref().unchecked_ref(),
+                Some(err.as_ref().unchecked_ref()),
+                &options,
+            )
+            .map_err(|e| format!("{e:?}"))?;
+        Ok(Gps {
+            id,
+            _ok: ok,
+            _err: err,
+        })
+    }
+}
+
+impl Drop for Gps {
+    fn drop(&mut self) {
+        if let Some(geo) = web_sys::window().and_then(|w| w.navigator().geolocation().ok()) {
+            geo.clear_watch(self.id);
+        }
+    }
+}
+
+/// The map: public/map.js.
+pub mod map {
+    use super::*;
+
+    #[wasm_bindgen]
+    extern "C" {
+        #[wasm_bindgen(js_namespace = roadtripMap, js_name = choose, catch)]
+        fn js_choose(container: &str, file: &web_sys::File) -> Result<js_sys::Promise, JsValue>;
+        #[wasm_bindgen(js_namespace = roadtripMap, js_name = restore, catch)]
+        fn js_restore(container: &str) -> Result<js_sys::Promise, JsValue>;
+        #[wasm_bindgen(js_namespace = roadtripMap, js_name = show, catch)]
+        fn js_show(json: &str) -> Result<(), JsValue>;
+        #[wasm_bindgen(js_namespace = roadtripMap, js_name = close, catch)]
+        fn js_close() -> Result<(), JsValue>;
+    }
+
+    fn message(e: JsValue) -> String {
+        e.dyn_ref::<js_sys::Error>()
+            .map(|e| String::from(e.message()))
+            .or_else(|| e.as_string())
+            .unwrap_or_else(|| format!("{e:?}"))
+    }
+
+    async fn name(promise: Result<js_sys::Promise, JsValue>) -> Result<Option<String>, String> {
+        let value = wasm_bindgen_futures::JsFuture::from(promise.map_err(message)?)
+            .await
+            .map_err(message)?;
+        Ok(value.as_string())
+    }
+
+    /// Opens the region file chosen in the file input `input_id`, keeps it on the device
+    /// for the next visits, and returns its name.
+    pub async fn choose(container: &str, input_id: &str) -> Result<Option<String>, String> {
+        let file = web_sys::window()
+            .and_then(|w| w.document())
+            .and_then(|d| d.get_element_by_id(input_id))
+            .and_then(|e| e.dyn_into::<web_sys::HtmlInputElement>().ok())
+            .and_then(|i| i.files())
+            .and_then(|f| f.get(0));
+        match file {
+            Some(file) => name(js_choose(container, &file)).await,
+            None => Ok(None),
+        }
+    }
+
+    /// Opens the region file kept on the device, if there is one, and returns its name.
+    pub async fn restore(container: &str) -> Result<Option<String>, String> {
+        name(js_restore(container)).await
+    }
+
+    /// One place on the map.
+    #[derive(serde::Serialize)]
+    pub struct Place {
+        pub name: String,
+        pub lat: f64,
+        pub lon: f64,
+    }
+
+    /// What the map shows: the rider, the members of the group, the meeting point.
+    #[derive(serde::Serialize)]
+    pub struct View {
+        pub me: Option<Place>,
+        pub members: Vec<Place>,
+        pub meeting: Option<Place>,
+    }
+
+    pub fn show(view: &View) {
+        if let Ok(json) = serde_json::to_string(view) {
+            let _ = js_show(&json);
+        }
+    }
+
+    pub fn close() {
+        let _ = js_close();
+    }
+}
