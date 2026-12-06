@@ -38,3 +38,9 @@ environment (about 400 MB with Chromium in `~/.cache/ms-playwright`). The app's 
 stays in `apps/roadtrip/target`. The nodes, their logs and the access codes are in a
 temporary folder removed at the end; nothing stays running. About 3 minutes once the app
 is built.
+
+## On the project's runner
+
+The workflow `Two nodes` (`.github/workflows/two-nodes.yml`), started by hand, builds `b2`
+from nodus-retis (input `b2_ref`) and runs this test on the self-hosted runner with the
+label `roadtrip`. The screenshots are an artifact of the run.

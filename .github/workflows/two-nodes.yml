@@ -1,0 +1,67 @@
+# SPDX-FileCopyrightText: 2026 William VITAL, FR (wvmscs)
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# The test between two B2 nodes (tests/two-nodes), on the project's own runner.
+#
+# Started by hand only (workflow_dispatch), never by a pull request: a self-hosted runner
+# must not run code from forks.
+#
+# Needs:
+# - a self-hosted Linux runner with the label `roadtrip`, with Rust, Python 3 and curl;
+# - the secret NODUS_RETIS_READ: a token that can read wvmscs/nodus-retis (contents,
+#   read-only), to build `b2`.
+#
+# Kept on the runner, between runs, so that cargo builds again only what changed:
+# ~/roadtrip-two-nodes/nodus-retis (the sources and target/ of b2, a few GB after the
+# first build).
+name: Two nodes
+
+on:
+  workflow_dispatch:
+    inputs:
+      b2_ref:
+        description: Commit or branch of nodus-retis that gives b2
+        default: main
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: two-nodes
+  cancel-in-progress: false
+
+jobs:
+  two-nodes:
+    runs-on: [self-hosted, roadtrip]
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: b2 (release)
+        env:
+          TOKEN: ${{ secrets.NODUS_RETIS_READ }}
+          B2_REF: ${{ inputs.b2_ref }}
+        run: |
+          set -euo pipefail
+          [[ "$B2_REF" =~ ^[A-Za-z0-9._/-]+$ ]] || { echo "b2_ref: a branch, tag or commit expected" >&2; exit 1; }
+          src="$HOME/roadtrip-two-nodes/nodus-retis"
+          auth="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)"
+          if [[ ! -d "$src/.git" ]]; then
+            mkdir -p "$src"
+            git -C "$src" init -q
+            git -C "$src" remote add origin https://github.com/wvmscs/nodus-retis
+          fi
+          git -C "$src" -c http.extraheader="$auth" fetch -q --depth 1 origin "$B2_REF"
+          git -C "$src" checkout -q --force --detach FETCH_HEAD
+          echo "nodus-retis $(git -C "$src" rev-parse --short=12 HEAD)"
+          (cd "$src" && cargo build --release -q -p b2-cli)
+          echo "B2=$src/target/release/b2" >> "$GITHUB_ENV"
+      - name: Test between two nodes
+        run: tests/two-nodes/run.sh "$RUNNER_TEMP/shots"
+      - name: Screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: two-nodes-shots
+          path: ${{ runner.temp }}/shots
+          if-no-files-found: ignore
