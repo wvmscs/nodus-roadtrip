@@ -19,7 +19,14 @@
 # the end; nothing stays running.
 set -euo pipefail
 
-[[ -x "${B2:-}" ]] || { echo "B2: the path of the b2 binary is needed" >&2; exit 1; }
+if [[ -z "${B2:-}" ]]; then
+  echo "B2 is not set: the path of the b2 binary is needed" >&2
+  exit 1
+elif [[ ! -x "$B2" ]]; then
+  echo "B2=$B2: no executable file there" >&2
+  ls -l "$B2" >&2 || true
+  exit 1
+fi
 root="$(cd "$(dirname "$0")/../.." && pwd)"
 here="$root/tests/two-nodes"
 keep="$root/target/two-nodes"
