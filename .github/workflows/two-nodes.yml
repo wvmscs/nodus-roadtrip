@@ -13,7 +13,8 @@
 #
 # Kept on the runner, between runs, so that cargo builds again only what changed:
 # ~/roadtrip-two-nodes/nodus-retis (the sources and target/ of b2, a few GB after the
-# first build).
+# first build). The last step trims the build folders it uses: outputs not used for 2 days,
+# then the oldest ones until each folder is below 30 GB (cargo-sweep).
 name: Two nodes
 
 on:
@@ -65,3 +66,13 @@ jobs:
           name: two-nodes-shots
           path: ${{ runner.temp }}/shots
           if-no-files-found: ignore
+      - name: Trim the build folders
+        if: always()
+        run: |
+          command -v cargo-sweep >/dev/null || cargo install --locked cargo-sweep
+          for p in "$HOME/roadtrip-two-nodes/nodus-retis" "$GITHUB_WORKSPACE" "$GITHUB_WORKSPACE/apps/roadtrip"; do
+            [[ -d "$p/target" ]] || continue
+            cargo sweep --time 2 "$p" | tail -n 1
+            cargo sweep --maxsize 30GB "$p" | tail -n 1
+            echo "$p/target: $(du -sh "$p/target" | cut -f1)"
+          done
