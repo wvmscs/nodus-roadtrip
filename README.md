@@ -14,6 +14,8 @@ Version française : [`README.fr.md`](README.fr.md).
   position with a group of the node, gives the group voice (push to talk or open
   intercom, headset button) and says or reads the texts that arrive while riding.
 
+Test between two B2 nodes: [`tests/two-nodes`](tests/two-nodes).
+
 Design: [`docs/design.md`](docs/design.md)
 ([`docs/design.fr.md`](docs/design.fr.md)).
 

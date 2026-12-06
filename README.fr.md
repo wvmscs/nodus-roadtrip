@@ -15,6 +15,8 @@ English version: [`README.md`](README.md).
   donne la voix de groupe (alternat ou interphone ouvert, bouton du casque) et signale ou
   lit les textes qui arrivent en route.
 
+Essai entre deux nœuds B2 : [`tests/two-nodes`](tests/two-nodes).
+
 Conception : [`docs/design.fr.md`](docs/design.fr.md)
 ([`docs/design.md`](docs/design.md)).
 
