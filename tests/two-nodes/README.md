@@ -41,6 +41,7 @@ is built.
 
 ## On the project's runner
 
-The workflow `Two nodes` (`.github/workflows/two-nodes.yml`), started by hand, builds `b2`
-from nodus-retis (input `b2_ref`) and runs this test on the self-hosted runner with the
-label `roadtrip`. The screenshots are an artifact of the run.
+The workflow `Two nodes` (`.github/workflows/two-nodes.yml`), started by hand, runs this
+test on the self-hosted runner with the label `roadtrip`. The runner gives the `b2` to test
+in its environment (`B2` in the runner's `.env` file); nothing of B2 is built. The
+screenshots are an artifact of the run.
