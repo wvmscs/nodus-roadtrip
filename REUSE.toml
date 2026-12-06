@@ -56,3 +56,10 @@ path = "tests/two-nodes/command-fr.wav"
 precedence = "override"
 SPDX-FileCopyrightText = "2026 William VITAL, FR (wvmscs)"
 SPDX-License-Identifier = "GPL-3.0-or-later"
+
+# The Gradle wrapper (as shipped by dioxus-cli 0.7.10's Android project).
+[[annotations]]
+path = ["apps/roadtrip-android/gradlew", "apps/roadtrip-android/gradlew.bat", "apps/roadtrip-android/gradle/wrapper/**"]
+precedence = "override"
+SPDX-FileCopyrightText = "2015 the original authors of Gradle"
+SPDX-License-Identifier = "Apache-2.0"

@@ -44,6 +44,20 @@ pub fn speak(text: &str, lang: Lang) {
     synth.speak(&utterance);
 }
 
+/// The access code given in the page's address (`#code=…`), by an app that opens the page
+/// for its user (Roadtrip on Android, served by the NodusRetis app). Taken once: the
+/// address no longer shows it.
+pub fn code_in_address() -> Option<String> {
+    let window = web_sys::window()?;
+    let hash = window.location().hash().ok()?;
+    let code = hash.strip_prefix("#code=")?.to_string();
+    if let Ok(history) = window.history() {
+        let path = window.location().pathname().unwrap_or_default();
+        let _ = history.replace_state_with_url(&wasm_bindgen::JsValue::NULL, "", Some(&path));
+    }
+    (!code.is_empty()).then_some(code)
+}
+
 fn storage() -> Option<web_sys::Storage> {
     web_sys::window()?.local_storage().ok()?
 }

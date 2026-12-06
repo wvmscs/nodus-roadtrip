@@ -31,5 +31,5 @@ wasm-bindgen-futures = "0.4"
 web-sys = { version = "0.3", features = [
     "Window", "Navigator", "Document", "Element", "HtmlInputElement", "FileList", "File",
     "Storage", "Geolocation", "Position", "PositionOptions", "Coordinates", "PositionError",
-    "SpeechSynthesis", "SpeechSynthesisUtterance",
+    "SpeechSynthesis", "SpeechSynthesisUtterance", "Location", "History",
 ] }

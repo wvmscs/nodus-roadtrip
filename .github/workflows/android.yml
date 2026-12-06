@@ -1,0 +1,58 @@
+# SPDX-FileCopyrightText: 2026 William VITAL, FR (wvmscs)
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# Roadtrip for Android: builds the APK (tools/android-build.sh), then, when `devices` is
+# given, runs the test on two Android phones (tests/android/run.sh).
+#
+# Started by hand only (workflow_dispatch), never by a pull request: a self-hosted runner
+# must not run code from forks.
+#
+# Needs the self-hosted Linux runner with the label `roadtrip`, with in its environment
+# (the runner's .env file): ANDROID_HOME (the SDK), JAVA_HOME (JDK 17), and the signing key
+# of the NodusRetis app installed on the phones: ROADTRIP_KEYSTORE, ROADTRIP_KEYSTORE_PASS,
+# ROADTRIP_KEY_ALIAS. The APK is a test build (its page can be driven over adb).
+name: Android
+
+on:
+  workflow_dispatch:
+    inputs:
+      devices:
+        description: "adb serials of the two test phones (a,b); empty: build only"
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android
+  cancel-in-progress: false
+
+jobs:
+  android:
+    runs-on: [self-hosted, roadtrip]
+    timeout-minutes: 90
+    env:
+      ROADTRIP_WEB_DEBUG: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - name: Rust and Java of the user
+        run: |
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+          echo "$JAVA_HOME/bin" >> "$GITHUB_PATH"
+      - name: Build the APK
+        run: tools/android-build.sh "$RUNNER_TEMP/apk"
+      - name: Test on two phones
+        if: inputs.devices != ''
+        env:
+          ROADTRIP_DEVICES: ${{ inputs.devices }}
+        run: tests/android/run.sh "$RUNNER_TEMP/apk/roadtrip.apk" "$RUNNER_TEMP/shots"
+      - name: APK and screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: android
+          path: |
+            ${{ runner.temp }}/apk/roadtrip.apk
+            ${{ runner.temp }}/shots
+          if-no-files-found: ignore

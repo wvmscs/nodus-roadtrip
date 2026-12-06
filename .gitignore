@@ -6,3 +6,7 @@
 .DS_Store
 __pycache__/
 apps/roadtrip/public/models/
+apps/roadtrip-android/app/src/main/assets/
+apps/roadtrip-android/.gradle/
+apps/roadtrip-android/build/
+apps/roadtrip-android/app/build/

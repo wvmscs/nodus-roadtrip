@@ -575,7 +575,19 @@ pub fn App() -> Element {
 
     let ask_node = move || {
         spawn(async move {
-            let n = group::node().await;
+            let mut n = group::node().await;
+            // Opened by an app with the code in the address: no code to type.
+            if matches!(n, Node::Locked) {
+                if let Some(code) = device::code_in_address() {
+                    match group::login(&code).await {
+                        Ok(()) => n = group::node().await,
+                        Err(e) => {
+                            let mut error = link.error;
+                            error.set(Some(e));
+                        }
+                    }
+                }
+            }
             if matches!(n, Node::Ready(_)) {
                 match group::groups().await {
                     Ok(list) => groups.set(list),
