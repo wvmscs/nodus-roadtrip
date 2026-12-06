@@ -19,7 +19,17 @@ apk="${1:?the Roadtrip APK}"
 shots="${2:?screenshots folder}"
 root="$(cd "$(dirname "$0")/../.." && pwd)"
 : "${ANDROID_HOME:?the Android SDK}" "${ROADTRIP_DEVICES:?two adb serials}"
-adb="$ANDROID_HOME/platform-tools/adb"
+adb_bin="$ANDROID_HOME/platform-tools/adb"
+# A phone that no longer answers makes adb wait forever: each order has a longest time.
+adb() {
+  local rc=0
+  timeout 300 "$adb_bin" "$@" || rc=$?
+  if ((rc == 124)); then
+    echo "the phone does not answer: « adb $* » stopped after 300 s" >&2
+    exit 1
+  fi
+  return "$rc"
+}
 IFS=, read -r dev_a dev_b <<<"$ROADTRIP_DEVICES"
 [[ -n "$dev_a" && -n "$dev_b" ]] || { echo "ROADTRIP_DEVICES: two serials" >&2; exit 1; }
 pkg=org.nodusretis.roadtrip
@@ -33,33 +43,33 @@ declare -A where=([a]="11.2558 43.7696" [b]="11.2658 43.7796")
 declare -A dev=([a]="$dev_a" [b]="$dev_b")
 declare -A cdp
 forwards=()
-fin() { for f in "${forwards[@]}"; do "$adb" -s "${f%%=*}" forward --remove "tcp:${f#*=}" 2>/dev/null || true; done; }
+fin() { for f in "${forwards[@]}"; do adb -s "${f%%=*}" forward --remove "tcp:${f#*=}" 2>/dev/null || true; done; }
 trap fin EXIT
 
 for n in a b; do
   d="${dev[$n]}"
   echo "== rt-$n on $d"
-  "$adb" -s "$d" wait-for-device
-  "$adb" -s "$d" shell pm list packages | grep -q 'org.nodusretis.b2' \
+  adb -s "$d" wait-for-device
+  adb -s "$d" shell pm list packages | grep -q 'org.nodusretis.b2' \
     || { echo "$d: no NodusRetis app" >&2; exit 1; }
-  "$adb" -s "$d" install -r "$apk" >/dev/null
+  adb -s "$d" install -r "$apk" >/dev/null
   for p in ACCESS_FINE_LOCATION RECORD_AUDIO POST_NOTIFICATIONS; do
-    "$adb" -s "$d" shell pm grant "$pkg" "android.permission.$p" 2>/dev/null || true
+    adb -s "$d" shell pm grant "$pkg" "android.permission.$p" 2>/dev/null || true
   done
   # shellcheck disable=SC2086
-  "$adb" -s "$d" emu geo fix ${where[$n]} >/dev/null
-  "$adb" -s "$d" shell am force-stop "$pkg"
-  "$adb" -s "$d" shell am start -n "$pkg/.MainActivity" >/dev/null
+  adb -s "$d" emu geo fix ${where[$n]} >/dev/null
+  adb -s "$d" shell am force-stop "$pkg"
+  adb -s "$d" shell am start -n "$pkg/.MainActivity" >/dev/null
   pid=""
   for _ in $(seq 1 30); do
-    pid="$("$adb" -s "$d" shell pidof "$pkg" | tr -d '\r')"
+    pid="$(adb -s "$d" shell pidof "$pkg" | tr -d '\r')"
     [[ -n "$pid" ]] && break
     sleep 1
   done
   [[ -n "$pid" ]] || { echo "$d: Roadtrip does not start" >&2; exit 1; }
   port=$(free_port)
   for _ in $(seq 1 30); do
-    "$adb" -s "$d" forward "tcp:$port" "localabstract:webview_devtools_remote_$pid" >/dev/null 2>&1 && break
+    adb -s "$d" forward "tcp:$port" "localabstract:webview_devtools_remote_$pid" >/dev/null 2>&1 && break
     sleep 1
   done
   forwards+=("$d=$port")
