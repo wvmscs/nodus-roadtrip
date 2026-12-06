@@ -1,0 +1,35 @@
+# SPDX-FileCopyrightText: 2026 William VITAL, FR (wvmscs)
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# NodusRetis Roadtrip, the app: the riding screen and the stopped screen, the GPS with the
+# user's consent, the offline map of a region, the guidance « find the others ». Built
+# with `dx` for the web first; the native apps come with the shared B2 core.
+# Outside the workspace: it has its own Cargo.lock and is built per target.
+[package]
+name = "roadtrip"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.92"
+license = "GPL-3.0-or-later"
+publish = false
+
+[dependencies]
+roadtrip-core = { path = "../../crates/roadtrip-core" }
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+base64 = "0.22"
+dioxus = { version = "0.7", features = ["web"] }
+futures-channel = "0.3"
+futures-util = { version = "0.3", default-features = false, features = ["std"] }
+gloo-net = { version = "0.6", default-features = false, features = ["http", "json", "eventsource"] }
+gloo-timers = { version = "0.3", features = ["futures"] }
+js-sys = "0.3"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+wasm-bindgen = "0.2"
+wasm-bindgen-futures = "0.4"
+web-sys = { version = "0.3", features = [
+    "Window", "Navigator", "Document", "Element", "HtmlInputElement", "FileList", "File",
+    "Storage", "Geolocation", "Position", "PositionOptions", "Coordinates", "PositionError",
+    "SpeechSynthesis", "SpeechSynthesisUtterance",
+] }

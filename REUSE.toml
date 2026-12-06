@@ -17,3 +17,22 @@ path = [
 precedence = "aggregate"
 SPDX-FileCopyrightText = "2026 William VITAL, FR (wvmscs)"
 SPDX-License-Identifier = "GPL-3.0-or-later"
+
+# Third-party scripts of the app's map, copied as they are published on npm (see
+# THIRD_PARTY.md).
+[[annotations]]
+path = ["apps/roadtrip/public/maplibre-gl-csp.js", "apps/roadtrip/public/maplibre-gl-csp-worker.js", "apps/roadtrip/public/maplibre-gl.css", "apps/roadtrip/public/maplibre-gl.LICENSE.txt"]
+precedence = "override"
+SPDX-FileCopyrightText = [
+    "2023 MapLibre contributors",
+    "2020 Mapbox",
+    "2011 Evan Wallace",
+    "2010-2016 Mike Bostock",
+]
+SPDX-License-Identifier = "BSD-3-Clause AND MIT"
+
+[[annotations]]
+path = ["apps/roadtrip/public/pmtiles.js", "apps/roadtrip/public/pmtiles.LICENSE.txt"]
+precedence = "override"
+SPDX-FileCopyrightText = "2021 Protomaps LLC"
+SPDX-License-Identifier = "BSD-3-Clause"

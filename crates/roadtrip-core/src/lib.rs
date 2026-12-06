@@ -12,6 +12,8 @@
 //!   app (identifier [`APP_ID`]).
 //! - [`settings`]: the settings and their default values.
 //! - [`sim`]: a convoy on synthetic tracks, to test the rules together.
+//! - [`trip`]: the state of one rider during a trip: GPS readings and data of the group
+//!   in, data to share and guidance out.
 
 pub mod command;
 pub mod geo;
@@ -19,6 +21,7 @@ pub mod guidance;
 pub mod motion;
 pub mod settings;
 pub mod sim;
+pub mod trip;
 pub mod wire;
 
 /// Identifier of Roadtrip's data in a B2 group.
