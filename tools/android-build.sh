@@ -8,7 +8,7 @@
 #
 #   tools/android-build.sh <output folder>
 #
-# Needs: ANDROID_HOME (SDK with build-tools and an NDK), a JDK 17, dx (the version of the
+# Needs: ANDROID_HOME (SDK with build-tools and the NDK 27.2.12479018), a JDK 17, dx (the version of the
 # lock file), rustup, and the signing key in the environment: ROADTRIP_KEYSTORE (path),
 # ROADTRIP_KEYSTORE_PASS, ROADTRIP_KEY_ALIAS.
 # The node uses the B2 libraries of nodus-retis: see tools/node-cargo.sh (B2_SRC).
@@ -35,9 +35,10 @@ mkdir -p "$assets"
 cp -R "$page/." "$assets/"
 
 echo "== node"
-ndk="$(ls -d "$ANDROID_HOME"/ndk/* | sort -V | tail -n 1)"
+# The NDK of the B2 apps (r27c).
+ndk="$ANDROID_HOME/ndk/27.2.12479018"
 bin="$ndk/toolchains/llvm/prebuilt/linux-x86_64/bin"
-[[ -d "$bin" ]] || { echo "no NDK under $ANDROID_HOME/ndk" >&2; exit 1; }
+[[ -d "$bin" ]] || { echo "NDK 27.2.12479018 missing: sdkmanager --install \"ndk;27.2.12479018\"" >&2; exit 1; }
 api=26
 jni="$android/app/src/main/jniLibs"
 rm -rf "$jni"
