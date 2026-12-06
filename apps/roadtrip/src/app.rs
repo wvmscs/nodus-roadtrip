@@ -64,22 +64,23 @@ impl Link {
 }
 
 /// Gives the data of the other members of the group to the trip, until the task is
-/// cancelled.
-async fn receive(
-    group: String,
-    me: String,
-    mut trip: Signal<Trip>,
-    mut error: Signal<Option<String>>,
-) {
+/// cancelled. A member heard for the first time gets this rider's position at once.
+async fn receive(group: String, me: String, mut trip: Signal<Trip>, link: Link) {
     let (tx, mut rx) = unbounded();
     let listen = group::listen(group, me, tx);
     let apply = async move {
         while let Some(r) = rx.next().await {
-            let _ = trip.write().on_data(&r.peer, &r.name, &r.data, r.verified);
+            let mut trip = trip.write();
+            let known = trip.members().len();
+            let _ = trip.on_data(&r.peer, &r.name, &r.data, r.verified);
+            if trip.members().len() > known {
+                link.share(trip.share_now(device::now_ms()));
+            }
         }
     };
     let (result, ()) = futures_util::join!(listen, apply);
     if let Err(e) = result {
+        let mut error = link.error;
         error.set(Some(e));
     }
 }
@@ -185,7 +186,7 @@ pub fn App() -> Element {
         source.set(Some(s));
         let mut list = vec![spawn(run(s, trip, now, link))];
         if let (Some(g), Some(Node::Ready(me))) = (shared, node()) {
-            list.push(spawn(receive(g, me.peer_id, trip, error)));
+            list.push(spawn(receive(g, me.peer_id, trip, link)));
         }
         tasks.set(list);
     };

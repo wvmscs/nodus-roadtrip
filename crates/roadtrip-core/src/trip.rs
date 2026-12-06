@@ -114,18 +114,33 @@ impl Trip {
             return (changed, None);
         }
         self.sent = Some((fix.t_ms, mode));
+        (changed, Some(self.position(fix.t_ms, fix.point)))
+    }
+
+    /// The position now, to send at once: to a member heard for the first time, who
+    /// would otherwise wait for the next one (up to 5 min when stopped). `None` before the
+    /// first reading of the GPS, or when the position is hidden.
+    pub fn share_now(&mut self, now_ms: u64) -> Option<Vec<u8>> {
+        let point = self.motion.position()?;
+        if self.hidden {
+            return None;
+        }
+        self.sent = Some((now_ms, self.motion.mode()));
+        Some(self.position(now_ms, point))
+    }
+
+    fn position(&self, t_ms: u64, point: Point) -> Vec<u8> {
         let speed_kmh = self.motion.speed_kmh();
-        let m = Message::Position {
-            t_ms: fix.t_ms,
-            point: fix.point.into(),
+        encode(&Message::Position {
+            t_ms,
+            point: point.into(),
             speed_cmps: speed_kmh.map(|k| (k / 3.6 * 100.0).round().clamp(0.0, 65_535.0) as u16),
             heading_cdeg: self
                 .motion
                 .heading_deg()
                 .map(|h| (h.rem_euclid(360.0) * 100.0).round() as u16 % 36_000),
-            mode,
-        };
-        (changed, Some(encode(&m)))
+            mode: self.motion.mode(),
+        })
     }
 
     /// Sets the meeting point and returns the data to send (`None` for the point: the
@@ -332,6 +347,20 @@ mod tests {
         .unwrap();
         assert_eq!(me.on_data("p", "Paul", &old, true), Ok(Received::Old));
         assert!(me.on_data("p", "Paul", &[9, 9], true).is_err());
+    }
+
+    #[test]
+    fn share_now_gives_the_position_unless_hidden() {
+        let mut me = Trip::new(Settings::default());
+        assert!(me.share_now(0).is_none(), "no position yet");
+        me.on_fix(fix(0, START, 0.0));
+        let data = me.share_now(5_000).unwrap();
+        assert!(matches!(
+            Message::decode(&data),
+            Ok(Message::Position { t_ms: 5_000, .. })
+        ));
+        me.set_hidden(true, 6_000);
+        assert!(me.share_now(7_000).is_none());
     }
 
     #[test]
