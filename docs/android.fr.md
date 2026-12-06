@@ -8,66 +8,112 @@ SPDX-License-Identifier: GPL-3.0-or-later
 Version anglaise de référence : [`android.md`](android.md). Conception :
 [`design.fr.md`](design.fr.md), section 7.
 
+## 0. Construction de l'application
+
+L'application Android est construite comme l'application NodusRetis (`apps/b2-app` dans
+nodus-retis) : une seule application Dioxus, `apps/roadtrip`, avec deux moteurs.
+
+| | Page web | Application Android |
+| --- | --- | --- |
+| Construction | `dx bundle --platform web` (wasm) | `dx bundle --platform android`, fonction `mobile` : l'écran est du Rust natif, dans le processus de l'application ; la vue web ne fait qu'afficher (Dioxus) |
+| Nœud B2 | le nœud de `b2 web`, par son API HTTP (`src/group/web.rs`) | le nœud propre à l'application, `b2_app_node::start`, appelé directement (`src/group/native.rs`, par le trait `Network` de `b2-app-core`, comme l'application NodusRetis) |
+| Écoute | `b2 web` | **aucune** : ni port ni prise ; l'écran et le nœud sont dans un même processus |
+| Carte (`map.js`, MapLibre, PMTiles) | appelée depuis le wasm | les mêmes fichiers, dans la vue web, appelés par l'écran natif par `document::eval` |
+| Position | la géolocalisation du navigateur | la localisation d'Android (`LocationManager`, GPS), dans `android/MainActivity.kt`, par JNI |
+| Capture et lecture de la voix | WebCodecs dans la page (`voice.js`) | `AudioRecord`, `MediaCodec` et `AudioTrack` d'Android, dans `android/MainActivity.kt`, par JNI |
+| Commandes vocales (Vosk, modèle local) | Vosk dans un worker (`commands.js`, vosk-browser) | la bibliothèque Vosk pour Android, nourrie des échantillons du micro d'Android |
+| Lecture à voix haute | `speechSynthesis` | `TextToSpeech` d'Android, par JNI |
+| Boutons du casque | Media Session de la page | `MediaSession` d'Android |
+| Trajet écran verrouillé | — | service de premier plan `RideService`, types `location` et `microphone` |
+
+Le code Kotlin est propre à Roadtrip, dans `apps/roadtrip/android/` (donné à dx par
+`Dioxus.toml`, comme l'application NodusRetis). Il suit les choix de l'application
+NodusRetis (`B2System`, `B2Live`) sans copier son code. La coquille Kotlin
+`apps/roadtrip-android` et le programme `roadtrip-node` disparaissent : dx construit toute
+l'APK.
+
+### La voix sur les ondes
+
+Les motards web et Android d'un même groupe s'entendent : tous envoient les mêmes trames.
+
+| | Valeur | Web | Android |
+| --- | --- | --- | --- |
+| Codec | AAC-LC | `mp4a.40.2` (WebCodecs) | `audio/mp4a-latm`, `KEY_AAC_PROFILE = AACObjectLC` |
+| Échantillonnage | 16 kHz, mono | `sampleRate: 16000, numberOfChannels: 1` | `KEY_SAMPLE_RATE 16000`, `KEY_CHANNEL_COUNT 1` |
+| Débit | 16 kbit/s | `bitrate: 16000` | `KEY_BIT_RATE 16000` |
+| Trame | 1024 échantillons (64 ms), AAC brut (sans ADTS) | un `EncodedAudioChunk` | un tampon de sortie de l'encodeur |
+| Réglage du décodeur | l'AudioSpecificConfig de l'AAC-LC 16 kHz mono | `description` | `csd-0` |
+
 ## 1. Exigences
 
-Chaque exigence a un contrôle. « Deux nœuds » est `tests/two-nodes` avec `ROADTRIP_NODE`
-(le nœud de l'application, construit pour un ordinateur) ; « Téléphone » est un contrôle
-sur un téléphone Android.
+Chaque exigence a un contrôle.
+
+- « Groupe natif » est `cargo test` de `src/group/native.rs` sur un ordinateur : deux
+  nœuds dans un processus de test, par le même code que l'application. Les deux nœuds de
+  test sont reliés par le transport direct sur la boucle locale : seul l'essai écoute ;
+  l'application jamais (A2).
+- « Deux nœuds » est `tests/two-nodes` : deux nœuds `b2` sur un ordinateur et la page web.
+- « Téléphone » est un contrôle sur des téléphones Android, par Internet (relais Nostr,
+  par Tor) : le seul contrôle du vrai chemin entre téléphones.
 
 | # | Exigence | Contrôle |
 | --- | --- | --- |
-| A1 | L'application emporte son propre nœud B2. Elle n'a besoin d'aucune autre application. | Téléphone : l'application ouvre sa page sur un téléphone sans NodusRetis. |
-| A2 | Le nœud sert la page sur la boucle locale seulement, à un port choisi par le système, avec un code d'accès aléatoire de 128 bits. | Code : `node/src/lib.rs` écoute `127.0.0.1:0` et utilise `b2_web::random_code`. |
-| A3 | La page s'ouvre sans code à taper. | Deux nœuds : RT-01 (la page est connectée avec le code de l'adresse). |
-| A4 | Deux motards se voient à la bonne distance (± 0,1 km). | Deux nœuds : RT-01. |
-| A5 | Voix de groupe, appel privé, texte lu en roulant, « Où sont les autres ? ». | Deux nœuds : RT-05 à RT-12. |
-| A6 | La page n'a aucune erreur. | Deux nœuds : RT-04. |
-| A7 | Le nœud démarre en moins de 10 s après le premier démarrage sur un téléphone. | Téléphone : temps entre le toucher de l'icône et la carte. |
-| A8 | Si le nœud ne peut pas démarrer, l'application le dit en une phrase, avec la cause. | Code : `MainActivity.connect`, le message « Roadtrip n'a pas pu démarrer son nœud B2 ». |
-| A9 | Le trajet continue écran verrouillé (position et voix). | Téléphone : écran verrouillé 5 min en roulant, l'autre motard voit encore la position. |
-| A10 | Les boutons du casque arrivent à la page (parler, commande vocale). | Téléphone, avec un casque Bluetooth. |
+| A1 | L'application emporte son propre nœud B2. Elle n'a besoin d'aucune autre application. | Téléphone : l'application marche sur un téléphone sans NodusRetis. |
+| A2 | L'application n'écoute nulle part : l'écran appelle le nœud dans son propre processus. | Code : pas de `b2-web` dans la construction Android ; `b2_app_node::start` avec `listen: None` et `connect` vide. |
+| A3 | L'application s'ouvre sans code à taper. | Groupe natif : l'écran obtient l'utilisateur (`me`) sans connexion. |
+| A4 | Deux motards se voient à la bonne distance (± 0,1 km). | Groupe natif : une position envoyée par un nœud arrive à l'autre. Tests de `roadtrip-core` : la distance. Téléphone. |
+| A5 | Voix de groupe, appel privé, texte lu en roulant, « Où sont les autres ? ». | Groupe natif : trames de voix, signaux d'appel et textes vont d'un nœud à l'autre. Deux nœuds : RT-05 à RT-12 (la logique de l'écran, commune). Téléphone. |
+| A6 | Les motards web et Android d'un même groupe s'entendent. | Code : les réglages du tableau « La voix sur les ondes » sont un seul jeu de constantes dans `roadtrip-core`, lu par `voice.js` et par `MainActivity.kt` ; un test de `roadtrip-core` vérifie l'AudioSpecificConfig contre elles. Téléphone avec une page web dans le même groupe. |
+| A7 | La carte s'affiche en moins de 3 s après le toucher de l'icône, avant que le nœud soit prêt. Pendant que le nœud démarre (clés, Tor), l'application dit qu'elle l'attend. | Téléphone : temps jusqu'à la carte ; la ligne d'attente reste jusqu'à ce que le nœud réponde. |
+| A8 | Si le nœud ne peut pas démarrer, l'application ouverte le dit en une ligne, avec la cause ; la carte reste. | Groupe natif : un dossier de nœud non inscriptible donne la ligne « Roadtrip n'a pas pu démarrer son nœud B2 : <cause> ». |
+| A9 | Le trajet continue écran verrouillé (position et voix). | Téléphone : écran verrouillé 5 min en roulant ; l'autre motard voit encore la position et entend la voix. |
+| A10 | Les boutons du casque arrivent à l'application (parler, commande vocale). | Téléphone, avec un casque Bluetooth. |
 | A11 | La voix du téléphone lit les textes en roulant. | Téléphone. |
-| A12 | Une seule APK pour les téléphones (arm64-v8a) et les émulateurs (x86_64). | Construction : `tools/android-build.sh` copie les deux bibliothèques ; l'APK contient `lib/arm64-v8a` et `lib/x86_64`. |
-| A13 | Une mise à jour garde l'identité et les groupes du nœud. | Deux nœuds : RT-13 (le programme du nœud redémarre sur son dossier). Android garde le stockage de l'application lors d'une mise à jour signée avec la même clé (référence ci-dessous). |
+| A12 | Une seule APK pour les téléphones (arm64-v8a) et les émulateurs (x86_64), qui se charge sur les téléphones à pages de 16 Ko. | Construction : `tools/android-build.sh` liste `lib/arm64-v8a` et `lib/x86_64` dans l'APK et vérifie que chaque `.so` a des segments LOAD alignés sur 16 Ko (`readelf -l`). |
+| A13 | Une mise à jour garde l'identité et les groupes du nœud. | Groupe natif : un nœud redémarré sur son dossier a la même identité et les mêmes groupes. Android garde le stockage de l'application lors d'une mise à jour signée avec la même clé (section 2). |
+| A14 | Une autorisation refusée (position ou micro) donne une ligne qui dit ce qui ne marche pas ; le reste marche. | Téléphone : refuser chaque autorisation tour à tour. |
+| A15 | La désinstallation ne laisse rien du motard sur le téléphone : identité, groupes, régions de carte, journal de métrologie. | Téléphone : après désinstallation, les dossiers de l'application ont disparu (Android efface le stockage privé de l'application ; section 2). Code : rien n'est écrit hors du stockage privé de l'application. |
 
 ## 2. Logiciels tiers, à versions figées
 
 | Logiciel | Version | Où elle est fixée | Référence |
 | --- | --- | --- | --- |
-| Bibliothèques B2 (`b2-app-node`, `b2-node`, `b2-web`) | commit nodus-retis `3ab31c52` | `node/Cargo.toml` | Les mêmes fonctions que `b2 run` et `b2 web --page` |
-| Dépendances Rust du nœud | celles du verrou | `node/Cargo.lock` (`cargo --locked`) | |
-| Cibles Rust `aarch64-linux-android`, `x86_64-linux-android` | le Rust de la machine (1.92 ou plus) | `tools/android-build.sh` | https://doc.rust-lang.org/rustc/platform-support/android.html |
-| NDK Android | 27.2.12479018 (r27c) | `tools/android-build.sh` | https://developer.android.com/ndk/downloads/revision_history ; le NDK des applications B2 |
-| Plugin Gradle Android | 8.7.0 | `apps/roadtrip-android/build.gradle.kts` | https://developer.android.com/build/releases/past-releases/agp-8-7-0-release-notes : Gradle 8.9 ou plus, JDK 17, niveau d'API 35 au plus |
-| Plugin Gradle Kotlin | 2.0.20 | même fichier | |
-| Gradle | 9.1.0 | `gradle/wrapper/gradle-wrapper.properties` | Au-dessus du minimum du plugin (8.9) ; les trois mêmes versions que le projet Android de dioxus-cli 0.7.10, qui construit l'application NodusRetis |
-| androidx webkit, appcompat, media | 1.13.0, 1.7.1, 1.7.0 | `app/build.gradle.kts` | Ci-dessous |
-| dioxus-cli (la page) | la version de `apps/roadtrip/Cargo.lock` | `tools/android-build.sh` | |
-| Modèles Vosk | small-fr-0.22, small-en-us-0.15 | `tools/vosk-models.py` | |
+| Bibliothèques B2 (`b2-app-node`, `b2-app-core`) | commit nodus-retis `3ab31c52` | `apps/roadtrip/Cargo.toml` (git, `rev`) | Les mêmes fonctions que l'application NodusRetis (`own_node`, trait `Network`) |
+| Dépendances Rust | celles du verrou | `apps/roadtrip/Cargo.lock` (`--locked`) | |
+| dioxus, dioxus-cli | 0.7.x du verrou ; dx de la même version | `apps/roadtrip/Cargo.lock`, `tools/android-build.sh` | https://dioxuslabs.com/learn/0.7/ |
+| Projet Android de dx (plugin Gradle Android, Kotlin, Gradle) | 8.7.0, 2.0.20, 9.1.0 | fait par dioxus-cli 0.7.10 | https://developer.android.com/build/releases/past-releases/agp-8-7-0-release-notes : Gradle 8.9 ou plus, JDK 17, niveau d'API 35 au plus |
+| NDK Android | 27.2.12479018 (r27c) | `tools/android-build.sh` | https://developer.android.com/ndk/downloads/revision_history |
+| Vosk pour Android | `com.alphacephei:vosk-android` 0.3.75, avec JNA 5.18.1 (Apache-2.0) | dépendance Gradle de `android/` | https://alphacephei.com/vosk/android ; ses `.so` sont alignées sur 16 Ko (A12) |
+| Modèles Vosk | small-fr-0.22, small-en-us-0.15 | `tools/vosk-models.py` | Les mêmes fichiers de modèle que le web ; le web les reçoit en `.tar.gz` (vosk-browser), Android dépliés dans les ressources de l'application |
 
-Les options utilisées, et la page qui justifie chacune :
+Les fonctions d'Android utilisées, et la page qui justifie chacune :
 
-| Option | Où | Référence |
+| Fonction | Où | Référence |
 | --- | --- | --- |
-| `minSdk 26`, `targetSdk 34` | `app/build.gradle.kts` | https://developer.android.com/guide/topics/manifest/uses-sdk-element ; 34 est sous le maximum du plugin (35) |
-| Service de premier plan de types `location` et `microphone`, autorisations `FOREGROUND_SERVICE_LOCATION` et `FOREGROUND_SERVICE_MICROPHONE`, démarré seulement après l'autorisation d'exécution (A9) | `AndroidManifest.xml`, `RideService.kt` | https://developer.android.com/develop/background-work/services/fgs/service-types |
-| Autorisations d'exécution de la position et du micro, demandées quand la page en a besoin | `MainActivity.kt` | https://developer.android.com/training/permissions/requesting ; https://developer.android.com/reference/android/webkit/WebChromeClient |
-| Script avant les scripts de la page (`WebViewCompat.addDocumentStartJavaScript`, fonction `DOCUMENT_START_SCRIPT`) | `MainActivity.kt` | https://developer.android.com/reference/androidx/webkit/WebViewCompat |
-| Session média pour les boutons du casque (A10) | `MainActivity.kt` | https://developer.android.com/media/legacy/media-buttons |
-| Lecture à voix haute (`TextToSpeech`, requête `TTS_SERVICE`) (A11) | `MainActivity.kt`, `AndroidManifest.xml` | https://developer.android.com/reference/android/speech/tts/TextToSpeech ; https://developer.android.com/training/package-visibility |
-| `usesCleartextTraffic` : la page est sur la boucle locale, en HTTP | `AndroidManifest.xml` | https://developer.android.com/guide/topics/manifest/application-element#usesCleartextTraffic |
-| `versionCode` qui monte à chaque version, même clé de signature pour une mise à jour (A13) | `tools/android-build.sh` | https://developer.android.com/studio/publish/versioning ; https://developer.android.com/studio/publish/app-signing |
+| `minSdk 26`, `targetSdk 34` | `Dioxus.toml` / dx | https://developer.android.com/guide/topics/manifest/uses-sdk-element |
+| Service de premier plan de types `location` et `microphone` ; autorisations `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_LOCATION`, `FOREGROUND_SERVICE_MICROPHONE` (exigées depuis Android 14) ; démarré seulement une fois l'autorisation d'exécution accordée (A9) | `android/AndroidManifest.xml`, `RideService` | https://developer.android.com/develop/background-work/services/fgs/service-types |
+| Autorisations d'exécution `ACCESS_FINE_LOCATION`, `RECORD_AUDIO`, `POST_NOTIFICATIONS` ; un refus est gardé et dit (A14) | `android/MainActivity.kt` | https://developer.android.com/training/permissions/requesting |
+| Position : `LocationManager.requestLocationUpdates`, fournisseur `GPS_PROVIDER` | `android/MainActivity.kt` | https://developer.android.com/reference/android/location/LocationManager |
+| Capture : `AudioRecord`, 16 kHz, mono, PCM 16 bits | `android/MainActivity.kt` | https://developer.android.com/reference/android/media/AudioRecord |
+| Encodeur et décodeur AAC-LC : `MediaCodec`, `audio/mp4a-latm`, `KEY_AAC_PROFILE`, `csd-0` | `android/MainActivity.kt` | https://developer.android.com/reference/android/media/MediaCodec ; https://developer.android.com/reference/android/media/MediaFormat#KEY_AAC_PROFILE ; https://developer.android.com/media/platform/supported-formats (AAC LC, encodeur et décodeur) |
+| Lecture : `AudioTrack`, 16 kHz, mono | `android/MainActivity.kt` | https://developer.android.com/reference/android/media/AudioTrack |
+| Vosk : `Model`, `Recognizer` avec une grammaire, `acceptWaveForm` | `android/MainActivity.kt` | https://alphacephei.com/vosk/android ; https://github.com/alphacep/vosk-api/tree/master/android |
+| Lecture à voix haute : `TextToSpeech`, requête `TTS_SERVICE` | `android/MainActivity.kt`, manifeste | https://developer.android.com/reference/android/speech/tts/TextToSpeech ; https://developer.android.com/training/package-visibility |
+| Boutons du casque : `MediaSession` | `android/MainActivity.kt` | https://developer.android.com/media/legacy/media-buttons |
+| `versionCode` qui monte à chaque version ; même clé de signature pour une mise à jour (A13) | `tools/android-build.sh` | https://developer.android.com/studio/publish/versioning ; https://developer.android.com/studio/publish/app-signing |
+| Stockage privé effacé à la désinstallation (A15) | — | https://developer.android.com/training/data-storage/app-specific |
+| Pages de 16 Ko (A12) | `tools/android-build.sh` | https://developer.android.com/guide/practices/page-sizes |
 
 ## 3. Parcours
 
 ### Construction
 
 1. Une machine avec : le SDK Android (`ANDROID_HOME`) et le NDK 27.2.12479018, un JDK 17
-   (`JAVA_HOME`), rustup, dioxus-cli, un dépôt git de nodus-retis qui a le commit de
-   `node/Cargo.toml` (`B2_SRC`), et une clé de signature (`ROADTRIP_KEYSTORE`,
-   `ROADTRIP_KEYSTORE_PASS`, `ROADTRIP_KEY_ALIAS`).
+   (`JAVA_HOME`), rustup, dioxus-cli du verrou, un dépôt git de nodus-retis qui a le
+   commit de `apps/roadtrip/Cargo.toml` (`B2_SRC`), et une clé de signature
+   (`ROADTRIP_KEYSTORE`, `ROADTRIP_KEYSTORE_PASS`, `ROADTRIP_KEY_ALIAS`).
 2. `tools/android-build.sh <dossier>` donne `<dossier>/roadtrip.apk`, nommée
-   « 0.1.0 <commit> (built <date>) ».
+   « 0.1.0 <commit> (built <date>) », après les vérifications de A12.
 
 ### Installation
 
@@ -76,8 +122,10 @@ Les options utilisées, et la page qui justifie chacune :
 
 ### Usage
 
-1. Ouvrir Roadtrip. Au premier démarrage, le nœud crée ses clés ; la carte s'ouvre.
-2. Android demande la position, puis le micro, quand la page en a besoin.
+1. Ouvrir Roadtrip. La carte s'affiche ; au premier démarrage, le nœud crée ses clés, et
+   l'application dit qu'elle attend le nœud jusqu'à ce qu'il réponde.
+2. Android demande la position, puis le micro, quand l'application en a besoin. Un refus
+   est dit en une ligne ; le reste marche.
 3. Rejoindre le groupe du trajet (nom et mot de passe donnés par l'organisateur).
 
 ### Clé de signature et numéro de version
@@ -90,22 +138,23 @@ Les options utilisées, et la page qui justifie chacune :
   la machine de construction, donnée par son environnement (`ROADTRIP_KEYSTORE`) ; un
   téléphone qui a une construction d'essai n'accepte que des constructions d'essai en mise
   à jour.
-- Une version publiée est signée par l'éditeur, avec sa clé, qu'il
-  garde et sauvegarde. Cette clé n'est jamais sur une machine de construction.
+- Une version publiée est signée par l'éditeur, avec sa clé, qu'il garde et sauvegarde.
+  Cette clé n'est jamais sur une machine de construction.
 
 ### Mise à jour
 
 Installer la nouvelle APK par-dessus l'ancienne (`adb install -r`, ou ouvrir le fichier),
-avec la même clé. Le nœud garde son dossier (identité, groupes) ; la page est recopiée
-depuis la nouvelle APK au démarrage suivant.
+avec la même clé. Le nœud garde son dossier (identité, groupes).
 
 ### Fin de vie
 
 Désinstaller Roadtrip dans les réglages du téléphone. Android efface le stockage privé de
-l'application : les clés du nœud, ses groupes et la page. Rien ne reste sur le téléphone.
+l'application : les clés du nœud, ses groupes, les régions de carte et le journal de
+métrologie. Rien ne reste sur le téléphone.
 
 ## 4. Vérification au démarrage
 
-Au démarrage, le nœud vérifie que la page a `index.html`, que son dossier est inscriptible
-et que ses clés s'ouvrent ; si un point manque, il s'arrête et l'application affiche la
-cause (A8).
+Au démarrage, l'application affiche tout de suite la carte, puis démarre le nœud : elle
+vérifie que son dossier est inscriptible et que ses clés s'ouvrent. Si un point manque,
+l'application garde la carte et dit la cause en une ligne (A8). Elle vérifie chaque
+autorisation avant d'utiliser la fonction, et dit un refus en une ligne (A14).
