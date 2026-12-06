@@ -6,7 +6,8 @@
 # Started by hand only (workflow_dispatch), never by a pull request: a self-hosted runner
 # must not run code from forks.
 #
-# Needs a self-hosted Linux runner with the label `roadtrip`, with Rust, Python 3 and curl,
+# Needs a self-hosted Linux runner with the label `roadtrip`, with Rust (rustup, in
+# ~/.cargo/bin), Python 3 and curl,
 # and the variable B2 in its environment (the runner's .env file): the path of the `b2`
 # binary to test, kept up to date on that machine. Nothing of B2 is built here.
 #
@@ -30,6 +31,10 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
+      # A service of the user does not read the login shell: Rust installed by rustup is
+      # in ~/.cargo/bin.
+      - name: Rust of the user
+        run: echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
       - name: Test between two nodes
         run: tests/two-nodes/run.sh "$RUNNER_TEMP/shots"
       - name: Screenshots
