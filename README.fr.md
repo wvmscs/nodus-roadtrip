@@ -7,7 +7,8 @@ English version: [`README.md`](README.md).
 
 ## État
 
-Conception seulement. Pas encore de code. Conception : [`docs/design.fr.md`](docs/design.fr.md)
+Premier code : les règles de l'application (`crates/roadtrip-core`), testées sur un
+convoi simulé. Pas encore d'interface. Conception : [`docs/design.fr.md`](docs/design.fr.md)
 ([`docs/design.md`](docs/design.md)).
 
 ## Place à côté de B2

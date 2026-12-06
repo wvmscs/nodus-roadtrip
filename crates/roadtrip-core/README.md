@@ -1,0 +1,30 @@
+# roadtrip-core
+
+The rules of NodusRetis Roadtrip, without hardware, network or interface. Design:
+[`docs/design.md`](../../docs/design.md).
+
+## Features
+
+- `geo`: distance and direction between two positions; the side of a point seen by the
+  rider (`Side`: ahead, ahead on the right…), or the compass point when stopped.
+- `motion`: riding or stopped, from the GPS speed (or from the positions when the GPS
+  gives no speed), smoothed, with a hysteresis: riding after 5 s above 10 km/h, stopped
+  after 60 s below (settings). A button forces either mode.
+- `command`: the voice commands in French and in English (`parse`), the choice of a
+  spoken name with the question when two names sound alike (`resolve`, `which`), the
+  confirmation sound and sentence of each command.
+- `guidance`: « find the others », nearest first, positions too old left out:
+  « Paul, 2,3 km, devant à droite ».
+- `wire`: the data shared in the group (position, position hidden, meeting point), one
+  version byte then `postcard`, at most 4 KiB. B2 carries it as the data of the app
+  `org.nodusretis.roadtrip` (`b2 app-data`, event `app_data`).
+- `settings`: the settings and their default values (threshold, push to talk, passenger
+  mode, position every 30 s while riding, metrology on).
+- `sim`: a convoy on a synthetic route (riders, delays, Bluetooth range): the modes, the
+  Bluetooth links that come and go with the distance, the positions sent and the
+  guidance, tested together.
+
+## Place in the app
+
+Used by the app's interface and device services (to come). It does not depend on B2: the
+app gives the bytes of `wire` to the B2 core of the device.

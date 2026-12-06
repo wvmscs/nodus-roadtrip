@@ -7,7 +7,8 @@ Version française : [`README.fr.md`](README.fr.md).
 
 ## Status
 
-Design only. No code yet. Design: [`docs/design.md`](docs/design.md)
+First code: the rules of the app (`crates/roadtrip-core`), tested on a simulated convoy.
+No interface yet. Design: [`docs/design.md`](docs/design.md)
 ([`docs/design.fr.md`](docs/design.fr.md)).
 
 ## Place beside B2

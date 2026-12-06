@@ -11,6 +11,7 @@ path = [
     "**/*.pdf",
     "**/.gitignore",
     "**/Cargo.lock",
+    "rustfmt.toml",
     "LICENSE",
 ]
 precedence = "aggregate"
