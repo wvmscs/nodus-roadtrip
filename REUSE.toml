@@ -36,3 +36,23 @@ path = ["apps/roadtrip/public/pmtiles.js", "apps/roadtrip/public/pmtiles.LICENSE
 precedence = "override"
 SPDX-FileCopyrightText = "2021 Protomaps LLC"
 SPDX-License-Identifier = "BSD-3-Clause"
+
+# Vosk in the browser: npm @lichess-org/vosk-browser 0.0.3, a fork of vosk-browser 0.0.8
+# (see THIRD_PARTY.md).
+[[annotations]]
+path = ["apps/roadtrip/public/vosk.wasm.js", "apps/roadtrip/public/vosk.worker.js", "apps/roadtrip/public/vosk.wasm"]
+precedence = "override"
+SPDX-FileCopyrightText = [
+    "2021 Ciaran O'Reilly",
+    "lichess.org contributors",
+    "2019-2022 Alpha Cephei Inc.",
+    "Kaldi authors",
+]
+SPDX-License-Identifier = "Apache-2.0"
+
+# Synthetic voice (espeak-ng) for the test of the voice commands.
+[[annotations]]
+path = "tests/two-nodes/command-fr.wav"
+precedence = "override"
+SPDX-FileCopyrightText = "2026 William VITAL, FR (wvmscs)"
+SPDX-License-Identifier = "GPL-3.0-or-later"

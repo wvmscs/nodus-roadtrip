@@ -46,6 +46,8 @@ pub struct Settings {
     pub position_max_age_s: u32,
     /// Lowered level of the group voice during a private exchange, 0 (muted) to 1.
     pub group_level_in_private: f32,
+    /// A call not answered after this time ends, in s.
+    pub call_timeout_s: u32,
     /// The metrology log (on the device only).
     pub metrology: bool,
     /// The open intercom: when the microphone sends.
@@ -90,6 +92,7 @@ impl Default for Settings {
             guidance_every_s: None,
             position_max_age_s: 600,
             group_level_in_private: 0.3,
+            call_timeout_s: 30,
             metrology: true,
             intercom: IntercomSettings::default(),
         }

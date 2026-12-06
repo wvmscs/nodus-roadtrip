@@ -12,7 +12,8 @@ The rules of NodusRetis Roadtrip, without hardware, network or interface. Design
   after 60 s below (settings). A button forces either mode.
 - `command`: the voice commands in French and in English (`parse`), the choice of a
   spoken name with the question when two names sound alike (`resolve`, `which`), the
-  confirmation sound and sentence of each command.
+  confirmation sound and sentence of each command, and the grammar given to the speech
+  recognition (`grammar`: only the sentences of the commands and the names of the group).
 - `voice`: when the microphone sends to the group (`Talk`): push to talk (press, release,
   or one button that toggles), or open intercom (opens after a few frames of voice, with
   the frames just before, closes after a silence; settings `intercom`). The short sounds
@@ -20,10 +21,14 @@ The rules of NodusRetis Roadtrip, without hardware, network or interface. Design
 - `announce`: a text of the group while riding: a sound, or the text read aloud (without
   Markdown marks and links, cut at 200 characters); the messages kept for the stop
   (`Inbox`).
+- `exchange`: the private exchange with one member: call, ring, answer, back to the
+  group, call timeout; where the voice goes and the level of the group meanwhile. The
+  steps of a call travel in the group (`wire::Message::Call`, for one member, ignored by
+  the others); the voice goes privately.
 - `guidance`: « find the others », nearest first, positions too old left out:
   « Paul, 2,3 km, devant à droite ».
 - `wire`: the data shared in the group (position, position hidden, meeting point), one
-  version byte then `postcard`, at most 4 KiB. B2 carries it as the data of the app
+  version byte then `postcard`, at most 4 KiB; the steps of a private call. B2 carries it as the data of the app
   `org.nodusretis.roadtrip` (`b2 app-data`, event `app_data`).
 - `settings`: the settings and their default values (threshold, push to talk, passenger
   mode, position every 30 s while riding, metrology on).

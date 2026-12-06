@@ -34,6 +34,12 @@ pub enum Received {
     Position,
     Hidden,
     MeetingPoint,
+    /// A step of a private exchange, for this rider or for another member.
+    Call {
+        to: String,
+        signal: crate::wire::Signal,
+        t_ms: u64,
+    },
     /// Older than what is known of this member: ignored.
     Old,
 }
@@ -179,6 +185,12 @@ impl Trip {
     ) -> Result<Received, WireError> {
         let message = Message::decode(bytes)?;
         let t_ms = message.t_ms();
+        if let Message::Call { to, signal, .. } = message {
+            if let Some(m) = self.members.iter_mut().find(|m| m.peer == peer) {
+                m.name = name.to_string();
+            }
+            return Ok(Received::Call { to, signal, t_ms });
+        }
         let i = match self.members.iter().position(|m| m.peer == peer) {
             Some(i) => i,
             None => {

@@ -65,6 +65,25 @@ pub enum Message {
         point: Option<WirePoint>,
         label: String,
     },
+    /// The private exchange with one member: `to` is the peer of the member it is for;
+    /// the others ignore it. The voice itself goes privately (B2's live voice to that
+    /// member, end-to-end encrypted).
+    Call {
+        t_ms: u64,
+        to: String,
+        signal: Signal,
+    },
+}
+
+/// A step of a private exchange.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Signal {
+    /// The sender calls.
+    Call,
+    /// The sender takes the call.
+    Answer,
+    /// The sender ends the exchange, refuses or cancels the call.
+    Hangup,
 }
 
 /// Why a message cannot be read or sent.
@@ -111,7 +130,8 @@ impl Message {
         match self {
             Message::Position { t_ms, .. }
             | Message::PositionHidden { t_ms }
-            | Message::MeetingPoint { t_ms, .. } => *t_ms,
+            | Message::MeetingPoint { t_ms, .. }
+            | Message::Call { t_ms, .. } => *t_ms,
         }
     }
 }

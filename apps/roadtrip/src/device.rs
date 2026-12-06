@@ -218,11 +218,19 @@ pub mod voice {
         #[wasm_bindgen(js_namespace = roadtripVoice, js_name = close, catch)]
         fn js_close() -> Result<(), JsValue>;
         #[wasm_bindgen(js_namespace = roadtripVoice, js_name = play, catch)]
-        fn js_play(burst: &str, phase: &str, frames: js_sys::Array) -> Result<(), JsValue>;
+        fn js_play(
+            burst: &str,
+            phase: &str,
+            frames: js_sys::Array,
+            gain: f32,
+        ) -> Result<(), JsValue>;
         #[wasm_bindgen(js_namespace = roadtripVoice, js_name = earcon, catch)]
         fn js_earcon(json: &str) -> Result<(), JsValue>;
         #[wasm_bindgen(js_namespace = roadtripVoice, js_name = headset, catch)]
-        fn js_headset(on_press: &Closure<dyn FnMut()>) -> Result<bool, JsValue>;
+        fn js_headset(
+            on_press: &Closure<dyn FnMut()>,
+            on_command: &Closure<dyn FnMut()>,
+        ) -> Result<bool, JsValue>;
     }
 
     /// The browser can send the voice: WebCodecs with AAC, and the microphone.
@@ -283,13 +291,13 @@ pub mod voice {
         }
     }
 
-    /// A part of a voice message of another member.
-    pub fn play(burst: &str, phase: &str, frames: &[String]) {
+    /// A part of a voice message of another member, at this level (0 to 1).
+    pub fn play(burst: &str, phase: &str, frames: &[String], gain: f32) {
         let list = js_sys::Array::new();
         for f in frames {
             list.push(&JsValue::from_str(f));
         }
-        let _ = js_play(burst, phase, list);
+        let _ = js_play(burst, phase, list, gain);
     }
 
     pub fn earcon(sound: Earcon) {
@@ -305,13 +313,64 @@ pub mod voice {
 
     /// Gives the button of the headset to `on_press`, once for the page (later calls do
     /// nothing). To call from a click: the browser plays sound only after a gesture.
-    pub fn headset(on_press: impl FnMut() + 'static) {
+    pub fn headset(on_press: impl FnMut() + 'static, on_command: impl FnMut() + 'static) {
         if HEADSET.with(|h| h.replace(true)) {
             return;
         }
-        let closure = Closure::<dyn FnMut()>::new(on_press);
-        let _ = js_headset(&closure);
-        // The page keeps the button until it goes away: the closure lives as long.
-        closure.forget();
+        let press = Closure::<dyn FnMut()>::new(on_press);
+        let command = Closure::<dyn FnMut()>::new(on_command);
+        let _ = js_headset(&press, &command);
+        // The page keeps the buttons until it goes away: the closures live as long.
+        press.forget();
+        command.forget();
+    }
+}
+
+/// The voice commands: speech recognition on the device (public/commands.js, Vosk).
+pub mod commands {
+    use super::*;
+
+    #[wasm_bindgen]
+    extern "C" {
+        #[wasm_bindgen(js_namespace = roadtripCommands, js_name = supported, catch)]
+        fn js_supported() -> Result<bool, JsValue>;
+        #[wasm_bindgen(js_namespace = roadtripCommands, js_name = prepare, catch)]
+        fn js_prepare(lang: &str) -> Result<js_sys::Promise, JsValue>;
+        #[wasm_bindgen(js_namespace = roadtripCommands, js_name = listen, catch)]
+        fn js_listen(lang: &str, grammar: &str, max_ms: u32) -> Result<js_sys::Promise, JsValue>;
+    }
+
+    fn code(lang: Lang) -> &'static str {
+        match lang {
+            Lang::Fr => "fr",
+            Lang::En => "en",
+        }
+    }
+
+    /// The browser can run the recognition (the script is a module: it may come a little
+    /// after the page).
+    pub fn supported() -> bool {
+        js_supported().unwrap_or(false)
+    }
+
+    /// Loads the model of the language: the first time from the node, then from the
+    /// browser.
+    pub async fn prepare(lang: Lang) -> Result<(), String> {
+        let promise = js_prepare(code(lang)).map_err(map::message)?;
+        wasm_bindgen_futures::JsFuture::from(promise)
+            .await
+            .map(drop)
+            .map_err(map::message)
+    }
+
+    /// Listens for one command among the sentences of `grammar`, at most `max_ms`; the
+    /// transcript, empty when nothing was understood.
+    pub async fn listen(lang: Lang, grammar: &[String], max_ms: u32) -> Result<String, String> {
+        let grammar = serde_json::to_string(grammar).map_err(|e| e.to_string())?;
+        let promise = js_listen(code(lang), &grammar, max_ms).map_err(map::message)?;
+        let text = wasm_bindgen_futures::JsFuture::from(promise)
+            .await
+            .map_err(map::message)?;
+        Ok(text.as_string().unwrap_or_default())
     }
 }
