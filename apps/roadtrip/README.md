@@ -60,4 +60,4 @@ The browser gives the position only to a page served over HTTPS, or from `localh
 | `src/demo.rs` | The simulated convoy |
 | `src/texts.rs` | The texts in French and in English |
 | `public/map.js` | The map: MapLibre GL JS with the region file, kept in the browser |
-| `public/maplibre-gl.*`, `public/pmtiles.js` | Third-party scripts, see [`THIRD_PARTY.md`](../../THIRD_PARTY.md) |
+| `public/maplibre-gl*`, `public/pmtiles.js` | Third-party scripts, see [`THIRD_PARTY.md`](../../THIRD_PARTY.md) |

@@ -21,7 +21,7 @@ SPDX-License-Identifier = "GPL-3.0-or-later"
 # Third-party scripts of the app's map, copied as they are published on npm (see
 # THIRD_PARTY.md).
 [[annotations]]
-path = ["apps/roadtrip/public/maplibre-gl.js", "apps/roadtrip/public/maplibre-gl.css", "apps/roadtrip/public/maplibre-gl.LICENSE.txt"]
+path = ["apps/roadtrip/public/maplibre-gl-csp.js", "apps/roadtrip/public/maplibre-gl-csp-worker.js", "apps/roadtrip/public/maplibre-gl.css", "apps/roadtrip/public/maplibre-gl.LICENSE.txt"]
 precedence = "override"
 SPDX-FileCopyrightText = [
     "2023 MapLibre contributors",

@@ -62,4 +62,4 @@ Le navigateur ne donne la position qu'à une page servie en HTTPS, ou depuis `lo
 | `src/demo.rs` | Le convoi simulé |
 | `src/texts.rs` | Les textes en français et en anglais |
 | `public/map.js` | La carte : MapLibre GL JS avec le fichier de région, gardé dans le navigateur |
-| `public/maplibre-gl.*`, `public/pmtiles.js` | Scripts de tiers, voir [`THIRD_PARTY.md`](../../THIRD_PARTY.md) |
+| `public/maplibre-gl*`, `public/pmtiles.js` | Scripts de tiers, voir [`THIRD_PARTY.md`](../../THIRD_PARTY.md) |
