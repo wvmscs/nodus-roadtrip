@@ -90,7 +90,7 @@ Les options utilisées, et la page qui justifie chacune :
   la machine de construction, donnée par son environnement (`ROADTRIP_KEYSTORE`) ; un
   téléphone qui a une construction d'essai n'accepte que des constructions d'essai en mise
   à jour.
-- Une version publiée est signée par le propriétaire, avec la clé de l'éditeur, qu'il
+- Une version publiée est signée par l'éditeur, avec sa clé, qu'il
   garde et sauvegarde. Cette clé n'est jamais sur une machine de construction.
 
 ### Mise à jour

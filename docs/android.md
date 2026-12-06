@@ -88,7 +88,7 @@ The options used, and the page that justifies each:
 - Test builds (the artifact of the workflow) are signed with the test key of the build
   machine, given in its environment (`ROADTRIP_KEYSTORE`); a phone that has a test build
   takes only test builds as updates.
-- A published version is signed by the owner, with the publisher's key, which the owner
+- A published version is signed by the publisher, with the publisher's key, which the publisher
   keeps and saves. That key is never on a build machine.
 
 ### Update
