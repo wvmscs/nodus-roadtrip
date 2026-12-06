@@ -138,7 +138,7 @@ pub mod map {
         fn js_close() -> Result<(), JsValue>;
     }
 
-    fn message(e: JsValue) -> String {
+    pub(super) fn message(e: JsValue) -> String {
         e.dyn_ref::<js_sys::Error>()
             .map(|e| String::from(e.message()))
             .or_else(|| e.as_string())
@@ -196,5 +196,122 @@ pub mod map {
 
     pub fn close() {
         let _ = js_close();
+    }
+}
+
+/// The sound: public/voice.js.
+pub mod voice {
+    use super::*;
+    use roadtrip_core::command::Earcon;
+
+    #[wasm_bindgen]
+    extern "C" {
+        #[wasm_bindgen(js_namespace = roadtripVoice, js_name = supported, catch)]
+        fn js_supported() -> Result<bool, JsValue>;
+        #[wasm_bindgen(js_namespace = roadtripVoice, js_name = prepare, catch)]
+        fn js_prepare() -> Result<js_sys::Promise, JsValue>;
+        #[wasm_bindgen(js_namespace = roadtripVoice, js_name = open, catch)]
+        fn js_open(
+            on_samples: &Closure<dyn FnMut(js_sys::Float32Array)>,
+            on_frame: &Closure<dyn FnMut(String)>,
+        ) -> Result<js_sys::Promise, JsValue>;
+        #[wasm_bindgen(js_namespace = roadtripVoice, js_name = close, catch)]
+        fn js_close() -> Result<(), JsValue>;
+        #[wasm_bindgen(js_namespace = roadtripVoice, js_name = play, catch)]
+        fn js_play(burst: &str, phase: &str, frames: js_sys::Array) -> Result<(), JsValue>;
+        #[wasm_bindgen(js_namespace = roadtripVoice, js_name = earcon, catch)]
+        fn js_earcon(json: &str) -> Result<(), JsValue>;
+        #[wasm_bindgen(js_namespace = roadtripVoice, js_name = headset, catch)]
+        fn js_headset(on_press: &Closure<dyn FnMut()>) -> Result<bool, JsValue>;
+    }
+
+    /// The browser can send the voice: WebCodecs with AAC, and the microphone.
+    pub fn supported() -> bool {
+        js_supported().unwrap_or(false)
+    }
+
+    /// Asks for the microphone once, at the start of the trip; returns its name (a
+    /// Bluetooth headset when one is connected).
+    pub async fn prepare() -> Result<String, String> {
+        let promise = js_prepare().map_err(map::message)?;
+        let label = wasm_bindgen_futures::JsFuture::from(promise)
+            .await
+            .map_err(map::message)?;
+        Ok(label.as_string().unwrap_or_default())
+    }
+
+    /// One frame of the microphone: its level (dB) and the AAC frame in base64. The level
+    /// comes first; the encoder gives the frame a little later, in the same order.
+    pub enum MicEvent {
+        Level(f32),
+        Frame(String),
+    }
+
+    /// The microphone, open until this value is dropped.
+    pub struct Mic {
+        _samples: Closure<dyn FnMut(js_sys::Float32Array)>,
+        _frame: Closure<dyn FnMut(String)>,
+    }
+
+    impl Mic {
+        pub async fn open(tx: UnboundedSender<MicEvent>) -> Result<Mic, String> {
+            let level_tx = tx.clone();
+            let samples = Closure::<dyn FnMut(js_sys::Float32Array)>::new(
+                move |pcm: js_sys::Float32Array| {
+                    let level = roadtrip_core::voice::level_db(&pcm.to_vec());
+                    let _ = level_tx.unbounded_send(MicEvent::Level(level));
+                },
+            );
+            let frame = Closure::<dyn FnMut(String)>::new(move |aac: String| {
+                let _ = tx.unbounded_send(MicEvent::Frame(aac));
+            });
+            let promise = js_open(&samples, &frame).map_err(map::message)?;
+            let mic = Mic {
+                _samples: samples,
+                _frame: frame,
+            };
+            wasm_bindgen_futures::JsFuture::from(promise)
+                .await
+                .map_err(map::message)?;
+            Ok(mic)
+        }
+    }
+
+    impl Drop for Mic {
+        fn drop(&mut self) {
+            let _ = js_close();
+        }
+    }
+
+    /// A part of a voice message of another member.
+    pub fn play(burst: &str, phase: &str, frames: &[String]) {
+        let list = js_sys::Array::new();
+        for f in frames {
+            list.push(&JsValue::from_str(f));
+        }
+        let _ = js_play(burst, phase, list);
+    }
+
+    pub fn earcon(sound: Earcon) {
+        let tones: Vec<(f32, u16)> = sound.tones().iter().map(|t| (t.hz, t.ms)).collect();
+        if let Ok(json) = serde_json::to_string(&tones) {
+            let _ = js_earcon(&json);
+        }
+    }
+
+    thread_local! {
+        static HEADSET: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    }
+
+    /// Gives the button of the headset to `on_press`, once for the page (later calls do
+    /// nothing). To call from a click: the browser plays sound only after a gesture.
+    pub fn headset(on_press: impl FnMut() + 'static) {
+        if HEADSET.with(|h| h.replace(true)) {
+            return;
+        }
+        let closure = Closure::<dyn FnMut()>::new(on_press);
+        let _ = js_headset(&closure);
+        // The page keeps the button until it goes away: the closure lives as long.
+        closure.forget();
     }
 }

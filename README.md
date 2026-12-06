@@ -11,7 +11,10 @@ Version française : [`README.fr.md`](README.fr.md).
 - `apps/roadtrip`: the app, in a web browser for now: the riding screen (sound only), the
   stopped screen (offline map, group, meeting point), the GPS with the user's consent, and
   a demo with a simulated convoy. The page served by `b2 web` of a B2 node shares the
-  position with a group of the node.
+  position with a group of the node, gives the group voice (push to talk or open
+  intercom, headset button) and says or reads the texts that arrive while riding.
+
+Test between two B2 nodes: [`tests/two-nodes`](tests/two-nodes).
 
 Design: [`docs/design.md`](docs/design.md)
 ([`docs/design.fr.md`](docs/design.fr.md)).
