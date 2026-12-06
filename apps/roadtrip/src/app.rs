@@ -4,19 +4,28 @@
 //! (sound only) and the stopped screen (map, group, meeting point). The change between the
 //! riding and the stopped screen follows roadtrip-core: above 10 km/h for 5 s, below for
 //! 60 s; a passenger keeps the stopped screen.
+//!
+//! With a group, the rider talks to the group (push to talk, or open intercom) and hears
+//! the others; a text that arrives while riding is a sound or is read aloud, and waits in
+//! the messages for the stop.
+
+use std::collections::VecDeque;
 
 use dioxus::core::Task;
 use dioxus::prelude::*;
-use futures_channel::mpsc::unbounded;
-use futures_util::StreamExt;
+use futures_channel::mpsc::{unbounded, UnboundedReceiver, UnboundedSender};
+use futures_util::{stream, StreamExt};
+use roadtrip_core::announce::{announce, Inbox};
 use roadtrip_core::motion::Mode;
-use roadtrip_core::settings::Settings;
+use roadtrip_core::settings::{Settings, TalkMode, TextWhileRiding};
 use roadtrip_core::trip::Trip;
+use roadtrip_core::voice::{Talk, TalkOut};
 use roadtrip_core::Lang;
 
 use crate::demo::{Demo, DEFAULT_START};
+use crate::device::voice::{self, Mic, MicEvent};
 use crate::device::{self, map, Gps, GpsEvent};
-use crate::group::{self, Node};
+use crate::group::{self, Incoming, Node};
 use crate::texts::{age, texts};
 
 const SETTINGS_KEY: &str = "roadtrip.settings";
@@ -63,18 +72,195 @@ impl Link {
     }
 }
 
-/// Gives the data of the other members of the group to the trip, until the task is
-/// cancelled. A member heard for the first time gets this rider's position at once.
-async fn receive(group: String, me: String, mut trip: Signal<Trip>, link: Link) {
+/// The sound of the trip: the group voice, and the texts kept for the stop.
+#[derive(Clone, Copy)]
+struct Voice {
+    talk: Signal<Talk<String>>,
+    /// The orders to the voice task, while a group is open.
+    orders: Signal<Option<UnboundedSender<Order>>>,
+    /// The name of the microphone (a Bluetooth headset when one is connected).
+    microphone: Signal<Option<String>>,
+    inbox: Signal<Inbox>,
+}
+
+impl Voice {
+    fn order(self, order: Order) {
+        if let Some(tx) = self.orders.peek().as_ref() {
+            let _ = tx.unbounded_send(order);
+        }
+    }
+}
+
+/// An order of the rider to the voice task.
+enum Order {
+    Press,
+    Release,
+    Toggle,
+    Mode(Settings),
+}
+
+/// Sends the voice messages to the group, in order. The frames that wait while a request
+/// is on its way go together in the next one.
+async fn send_voice(group: String, mut rx: UnboundedReceiver<TalkOut<String>>, link: Link) {
+    let mut error = link.error;
+    let mut burst: Option<String> = None;
+    let mut frames: Vec<String> = Vec::new();
+    while let Some(first) = rx.next().await {
+        let mut ops = vec![first];
+        while let Ok(op) = rx.try_recv() {
+            ops.push(op);
+        }
+        for op in ops {
+            if let TalkOut::Frame(f) = op {
+                frames.push(f);
+                continue;
+            }
+            send_frames(&burst, &mut frames, link).await;
+            match op {
+                TalkOut::Open => match group::voice_open(&group).await {
+                    Ok(id) => burst = Some(id),
+                    Err(e) => error.set(Some(e)),
+                },
+                TalkOut::Close => {
+                    if let Some(id) = burst.take() {
+                        if let Err(e) = group::voice_close(&id).await {
+                            error.set(Some(e));
+                        }
+                    }
+                }
+                TalkOut::Frame(_) | TalkOut::Sound(_) => {}
+            }
+        }
+        send_frames(&burst, &mut frames, link).await;
+    }
+}
+
+async fn send_frames(burst: &Option<String>, frames: &mut Vec<String>, link: Link) {
+    let list = std::mem::take(frames);
+    // Without an open message (it failed), the frames are lost: the next press opens a
+    // new one.
+    if let (Some(id), false) = (burst, list.is_empty()) {
+        if let Err(e) = group::voice_frames(id, &list).await {
+            let mut error = link.error;
+            error.set(Some(e));
+        }
+    }
+}
+
+/// The microphone and the voice to the group, until the task is cancelled: roadtrip-core
+/// says when to send; the microphone is open only while it listens.
+async fn talk_to(group: String, voice: Voice, orders: UnboundedReceiver<Order>, link: Link) {
+    enum Event {
+        Order(Order),
+        Mic(MicEvent),
+    }
+    let mut error = link.error;
+    let mut talk = voice.talk;
+    let (mic_tx, mic_rx) = unbounded();
+    let (out_tx, out_rx) = unbounded();
+    let sender = send_voice(group, out_rx, link);
+    let drive = async move {
+        let mut mic: Option<Mic> = None;
+        // The level of each frame comes before its AAC frame, in the same order.
+        let mut levels = VecDeque::new();
+        let mut events = stream::select(orders.map(Event::Order), mic_rx.map(Event::Mic));
+        while let Some(event) = events.next().await {
+            let outs = {
+                let mut t = talk.write();
+                match event {
+                    Event::Order(Order::Press) => t.press(),
+                    Event::Order(Order::Release) => t.release(),
+                    Event::Order(Order::Toggle) => t.toggle(),
+                    Event::Order(Order::Mode(s)) => t.set_mode(s.talk, s.intercom),
+                    Event::Mic(MicEvent::Level(l)) => {
+                        levels.push_back(l);
+                        Vec::new()
+                    }
+                    Event::Mic(MicEvent::Frame(f)) => {
+                        let level = levels.pop_front().unwrap_or(-100.0);
+                        t.frame(f, level)
+                    }
+                }
+            };
+            for out in outs {
+                match out {
+                    TalkOut::Sound(e) => voice::earcon(e),
+                    out => {
+                        let _ = out_tx.unbounded_send(out);
+                    }
+                }
+            }
+            let listening = talk.peek().listening();
+            if listening && mic.is_none() {
+                levels.clear();
+                match Mic::open(mic_tx.clone()).await {
+                    Ok(m) => mic = Some(m),
+                    Err(e) => {
+                        error.set(Some(e));
+                        for out in talk.write().stop() {
+                            if !matches!(out, TalkOut::Sound(_)) {
+                                let _ = out_tx.unbounded_send(out);
+                            }
+                        }
+                    }
+                }
+            } else if !listening {
+                // Dropped: the browser closes the microphone.
+                mic = None;
+            }
+        }
+    };
+    futures_util::join!(sender, drive);
+}
+
+/// Gives what the other members of the group send to the trip, until the task is
+/// cancelled: their data, their voice, their texts. A member heard for the first time gets
+/// this rider's position at once.
+async fn receive(
+    group: String,
+    me: String,
+    mut trip: Signal<Trip>,
+    voice: Voice,
+    lang: Lang,
+    link: Link,
+) {
     let (tx, mut rx) = unbounded();
     let listen = group::listen(group, me, tx);
+    let mut inbox = voice.inbox;
     let apply = async move {
-        while let Some(r) = rx.next().await {
-            let mut trip = trip.write();
-            let known = trip.members().len();
-            let _ = trip.on_data(&r.peer, &r.name, &r.data, r.verified);
-            if trip.members().len() > known {
-                link.share(trip.share_now(device::now_ms()));
+        while let Some(incoming) = rx.next().await {
+            match incoming {
+                Incoming::Data(r) => {
+                    let mut trip = trip.write();
+                    let known = trip.members().len();
+                    let _ = trip.on_data(&r.peer, &r.name, &r.data, r.verified);
+                    if trip.members().len() > known {
+                        link.share(trip.share_now(device::now_ms()));
+                    }
+                }
+                Incoming::Voice {
+                    burst,
+                    phase,
+                    frames,
+                } => voice::play(&burst, &phase, &frames),
+                Incoming::Text { author, text } => {
+                    inbox.write().push(&author, &text, device::now_ms());
+                    let tr = trip.peek();
+                    let said = announce(
+                        lang,
+                        tr.settings().text_while_riding,
+                        tr.sound_only(),
+                        &author,
+                        &text,
+                    );
+                    drop(tr);
+                    if let Some(a) = said {
+                        voice::earcon(a.sound);
+                        if let Some(speech) = a.speech {
+                            device::speak(&speech, lang);
+                        }
+                    }
+                }
             }
         }
     };
@@ -160,6 +346,15 @@ pub fn App() -> Element {
         group: active,
         error,
     });
+    let voice = use_context_provider(|| Voice {
+        talk: Signal::new(Talk::new(
+            trip.peek().settings().talk,
+            trip.peek().settings().intercom,
+        )),
+        orders: Signal::new(None),
+        microphone: Signal::new(None),
+        inbox: Signal::new(Inbox::default()),
+    });
 
     let ask_node = move || {
         spawn(async move {
@@ -186,11 +381,42 @@ pub fn App() -> Element {
         source.set(Some(s));
         let mut list = vec![spawn(run(s, trip, now, link))];
         if let (Some(g), Some(Node::Ready(me))) = (shared, node()) {
-            list.push(spawn(receive(g, me.peer_id, trip, link)));
+            list.push(spawn(receive(
+                g.clone(),
+                me.peer_id,
+                trip,
+                voice,
+                lang,
+                link,
+            )));
+            let mut talk = voice.talk;
+            let settings = trip.peek().settings().clone();
+            talk.set(Talk::new(settings.talk, settings.intercom));
+            if voice::supported() {
+                let (tx, rx) = unbounded();
+                let mut orders = voice.orders;
+                orders.set(Some(tx));
+                list.push(spawn(talk_to(g, voice, rx, link)));
+                // Asked now, on the click: not while riding.
+                let mut microphone = voice.microphone;
+                spawn(async move {
+                    match voice::prepare().await {
+                        Ok(name) => microphone.set(Some(name)),
+                        Err(e) => {
+                            let mut error = link.error;
+                            error.set(Some(e));
+                        }
+                    }
+                });
+            }
+            // The button of the headset: one press opens, the next one closes.
+            voice::headset(move || voice.order(Order::Toggle));
         }
         tasks.set(list);
     };
     let stop = move |_| {
+        let mut orders = voice.orders;
+        orders.set(None);
         for t in tasks.take() {
             t.cancel();
         }
@@ -288,6 +514,8 @@ fn speed_text(trip: &Trip) -> String {
 #[component]
 fn Riding(lang: Lang, trip: Signal<Trip>, now: Signal<u64>, demo: bool) -> Element {
     let t = texts(lang);
+    let mut inbox = use_context::<Voice>().inbox;
+    let unread = inbox.read().unread();
     let speed = speed_text(&trip.read());
     rsx! {
         div { class: "riding",
@@ -299,12 +527,64 @@ fn Riding(lang: Lang, trip: Signal<Trip>, now: Signal<u64>, demo: bool) -> Eleme
                     div { class: "note", "{t.demo_note}" }
                 }
             }
+            TalkButton { lang, huge: true }
             button {
                 class: "huge",
                 onclick: move |_| device::speak(&spoken_guidance(&trip.read(), now(), lang), lang),
                 "{t.where_others}"
             }
+            if unread > 0 {
+                button {
+                    class: "big",
+                    onclick: move |_| {
+                        if let Some(text) = inbox.write().read_unread(lang) {
+                            device::speak(&text, lang);
+                        }
+                    },
+                    "{t.read_messages} ({unread})"
+                }
+            }
             PassengerButton { lang, trip }
+        }
+    }
+}
+
+/// Talk to the group: a button to hold in push to talk, the state of the microphone in
+/// open intercom. Nothing without a group.
+#[component]
+fn TalkButton(lang: Lang, huge: bool) -> Element {
+    let t = texts(lang);
+    let voice = use_context::<Voice>();
+    if voice.orders.read().is_none() {
+        return rsx! {};
+    }
+    let talk = voice.talk.read();
+    let sending = talk.sending();
+    let mode = talk.mode();
+    drop(talk);
+    let microphone = voice.microphone.read().clone().unwrap_or_default();
+    let label = match (mode, sending) {
+        (_, true) => t.talking,
+        (TalkMode::PushToTalk, false) => t.talk,
+        (TalkMode::OpenIntercom, false) => t.intercom_open,
+    };
+    rsx! {
+        if mode == TalkMode::PushToTalk {
+            button {
+                id: "talk",
+                class: format!("{} talk{}", if huge { "huge" } else { "big" }, if sending { " on" } else { "" }),
+                "aria-pressed": "{sending}",
+                onpointerdown: move |_| voice.order(Order::Press),
+                onpointerup: move |_| voice.order(Order::Release),
+                onpointercancel: move |_| voice.order(Order::Release),
+                onpointerleave: move |_| voice.order(Order::Release),
+                "{label}"
+            }
+        } else {
+            div { id: "talk", class: if sending { "talk-state on" } else { "talk-state" }, "{label}" }
+        }
+        if !microphone.is_empty() {
+            div { class: "note", "{t.microphone} : {microphone}" }
         }
     }
 }
@@ -339,6 +619,16 @@ fn Stopped(
 ) -> Element {
     let t = texts(lang);
     let link = use_context::<Link>();
+    let voice = use_context::<Voice>();
+    let mut inbox = voice.inbox;
+    // The screen shows the texts: they are seen.
+    use_effect(move || {
+        if inbox.read().unread() > 0 {
+            inbox.write().seen();
+        }
+    });
+    let messages: Vec<_> = inbox.read().items().iter().rev().cloned().collect();
+    let in_group = link.group.read().is_some();
     let mut forced = use_signal(|| None::<Mode>);
     let tr = trip.read();
     let mode = match tr.mode() {
@@ -466,6 +756,23 @@ fn Stopped(
                             "{t.meeting_here}"
                         }
                     }
+                    if in_group {
+                        TalkButton { lang, huge: false }
+                        h2 { "{t.messages}" }
+                        if messages.is_empty() {
+                            p { class: "note", "{t.no_messages}" }
+                        }
+                        ul { class: "messages",
+                            for (i, m) in messages.into_iter().enumerate() {
+                                li { key: "{i}-{m.t_ms}",
+                                    span { class: "author", "{m.author}" }
+                                    span { class: "text", "{m.text}" }
+                                    span { class: "age", "{age(lang, now().saturating_sub(m.t_ms))}" }
+                                }
+                            }
+                        }
+                    }
+                    SoundSettings { lang, trip, in_group }
                 }
             }
         }
@@ -531,6 +838,59 @@ fn MapPanel(lang: Lang, trip: Signal<Trip>) -> Element {
                 onmounted: move |_| {
                     spawn(async move { opened(map::restore("map").await) });
                 },
+            }
+        }
+    }
+}
+
+/// The settings of the sound: how to talk to the group, what a text does while riding.
+#[component]
+fn SoundSettings(lang: Lang, trip: Signal<Trip>, in_group: bool) -> Element {
+    let t = texts(lang);
+    let voice = use_context::<Voice>();
+    let settings = trip.read().settings().clone();
+    let mut change = move |f: &dyn Fn(&mut Settings)| {
+        let mut settings = trip.peek().settings().clone();
+        f(&mut settings);
+        save_settings(&settings);
+        trip.write().set_settings(settings.clone());
+        voice.order(Order::Mode(settings));
+    };
+    let ptt = settings.talk == TalkMode::PushToTalk;
+    let read = settings.text_while_riding == TextWhileRiding::ReadAloud;
+    rsx! {
+        h2 { "{t.settings}" }
+        if in_group && !voice::supported() {
+            p { class: "note", "{t.no_voice}" }
+        }
+        div { class: "setting",
+            span { "{t.talk_mode}" }
+            div { class: "segmented",
+                button {
+                    class: if ptt { "on" },
+                    onclick: move |_| change(&|s| s.talk = TalkMode::PushToTalk),
+                    "{t.push_to_talk}"
+                }
+                button {
+                    class: if !ptt { "on" },
+                    onclick: move |_| change(&|s| s.talk = TalkMode::OpenIntercom),
+                    "{t.open_intercom}"
+                }
+            }
+        }
+        div { class: "setting",
+            span { "{t.text_riding}" }
+            div { class: "segmented",
+                button {
+                    class: if !read { "on" },
+                    onclick: move |_| change(&|s| s.text_while_riding = TextWhileRiding::Sound),
+                    "{t.text_sound}"
+                }
+                button {
+                    class: if read { "on" },
+                    onclick: move |_| change(&|s| s.text_while_riding = TextWhileRiding::ReadAloud),
+                    "{t.text_read}"
+                }
             }
         }
     }

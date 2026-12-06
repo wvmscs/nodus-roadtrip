@@ -12,9 +12,14 @@
 //!   app (identifier [`APP_ID`]).
 //! - [`settings`]: the settings and their default values.
 //! - [`sim`]: a convoy on synthetic tracks, to test the rules together.
+//! - [`voice`]: when the microphone sends to the group (push to talk, open intercom),
+//!   and the sounds heard by the rider.
+//! - [`announce`]: a text of the group while riding: a sound, or read aloud; the texts
+//!   kept for the stop.
 //! - [`trip`]: the state of one rider during a trip: GPS readings and data of the group
 //!   in, data to share and guidance out.
 
+pub mod announce;
 pub mod command;
 pub mod geo;
 pub mod guidance;
@@ -22,6 +27,7 @@ pub mod motion;
 pub mod settings;
 pub mod sim;
 pub mod trip;
+pub mod voice;
 pub mod wire;
 
 /// Identifier of Roadtrip's data in a B2 group.

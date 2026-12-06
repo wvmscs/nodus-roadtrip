@@ -48,6 +48,34 @@ pub struct Settings {
     pub group_level_in_private: f32,
     /// The metrology log (on the device only).
     pub metrology: bool,
+    /// The open intercom: when the microphone sends.
+    pub intercom: IntercomSettings,
+}
+
+/// When the open intercom sends: the level of the voice, and how long it waits after the
+/// last word before it closes.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct IntercomSettings {
+    /// Level above which a frame is voice, in dB below full scale.
+    pub threshold_db: f32,
+    /// Frames of voice in a row that open the microphone (64 ms each).
+    pub attack_frames: u8,
+    /// Time below the threshold that closes the microphone, in ms.
+    pub hangover_ms: u32,
+    /// Frames kept before the opening, so that the first syllable is not cut.
+    pub preroll_frames: u8,
+}
+
+impl Default for IntercomSettings {
+    fn default() -> Self {
+        IntercomSettings {
+            threshold_db: -42.0,
+            attack_frames: 2,
+            hangover_ms: 800,
+            preroll_frames: 3,
+        }
+    }
 }
 
 impl Default for Settings {
@@ -63,6 +91,7 @@ impl Default for Settings {
             position_max_age_s: 600,
             group_level_in_private: 0.3,
             metrology: true,
+            intercom: IntercomSettings::default(),
         }
     }
 }

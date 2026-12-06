@@ -13,6 +13,13 @@ The rules of NodusRetis Roadtrip, without hardware, network or interface. Design
 - `command`: the voice commands in French and in English (`parse`), the choice of a
   spoken name with the question when two names sound alike (`resolve`, `which`), the
   confirmation sound and sentence of each command.
+- `voice`: when the microphone sends to the group (`Talk`): push to talk (press, release,
+  or one button that toggles), or open intercom (opens after a few frames of voice, with
+  the frames just before, closes after a silence; settings `intercom`). The short sounds
+  (`Earcon::tones`) and the level of a frame (`level_db`).
+- `announce`: a text of the group while riding: a sound, or the text read aloud (without
+  Markdown marks and links, cut at 200 characters); the messages kept for the stop
+  (`Inbox`).
 - `guidance`: « find the others », nearest first, positions too old left out:
   « Paul, 2,3 km, devant à droite ».
 - `wire`: the data shared in the group (position, position hidden, meeting point), one

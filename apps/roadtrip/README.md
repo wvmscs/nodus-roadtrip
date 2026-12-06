@@ -31,7 +31,23 @@ Version française : [`README.fr.md`](README.fr.md).
   of the app `org.nodusretis.roadtrip`, and receives the data of the other members. B2
   encrypts it for the members of the group. The demo shares nothing.
 
-Not yet: the sound of the headset, the voice commands, the native apps (iOS, Android).
+- **Group voice**: with a group, the rider talks to the group in push to talk (hold the
+  big button, or one press of the headset button to open and one to close) or in open
+  intercom (the microphone sends when the rider speaks). A short sound says that the
+  microphone opens and closes. The voice of the others plays as it comes. The voice is
+  B2's live voice in the group (AAC-LC 16 kHz mono, 64 ms frames, the format of the
+  bitchat apps); B2 encrypts it for the members. The system chooses the audio device: the
+  Bluetooth headset when one is connected; its name shows under the button.
+- **Texts while riding**: a text of the group is a short sound, or is read aloud
+  (setting). It waits in the messages, shown on the stopped screen; « Read the messages »
+  reads the unread ones.
+- **Settings** (stopped screen): push to talk or open intercom; a sound or read aloud.
+  Kept on the device.
+
+To send the voice, the browser must encode AAC (WebCodecs): Safari and Chrome on macOS,
+iOS and Android do. Without it, the rider hears the others and the app says it.
+
+Not yet: the voice commands, the private call, the native apps (iOS, Android).
 
 ## Build and try
 
@@ -59,5 +75,6 @@ The browser gives the position only to a page served over HTTPS, or from `localh
 | `src/group.rs` | The link to the B2 group, through the HTTP API of `b2 web` |
 | `src/demo.rs` | The simulated convoy |
 | `src/texts.rs` | The texts in French and in English |
+| `public/voice.js`, `public/voice-worklet.js` | The sound: microphone and AAC encoder, voice of the others, short sounds, headset button |
 | `public/map.js` | The map: MapLibre GL JS with the region file, kept in the browser |
 | `public/maplibre-gl*`, `public/pmtiles.js` | Third-party scripts, see [`THIRD_PARTY.md`](../../THIRD_PARTY.md) |

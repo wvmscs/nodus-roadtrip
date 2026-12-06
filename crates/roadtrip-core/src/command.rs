@@ -50,6 +50,12 @@ pub enum Earcon {
     NotUnderstood,
     /// Two names sound alike: the app asks which one.
     Question,
+    /// The microphone opens to the group.
+    TalkStart,
+    /// The microphone closes.
+    TalkEnd,
+    /// A text arrived while riding.
+    Text,
 }
 
 impl Command {

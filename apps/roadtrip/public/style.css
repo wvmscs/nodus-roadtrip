@@ -95,3 +95,13 @@ aside { width: 22rem; max-width: 100%; padding: 1rem; border-left: 1px solid var
 .marker.member { background: var(--member); }
 .marker.meeting { background: var(--meeting); border-radius: 4px; }
 .marker span { position: absolute; left: 22px; top: -4px; white-space: nowrap; background: rgba(16, 20, 24, 0.85); color: #fff; padding: 1px 6px; border-radius: 6px; font-size: 13px; }
+
+/* The sound */
+button.talk.on, .talk-state.on { background: #e5484d; color: #fff; }
+button.talk { touch-action: none; user-select: none; -webkit-user-select: none; }
+.talk-state { border: 2px solid var(--line); border-radius: 18px; padding: 1.2rem; text-align: center; font-size: 1.5rem; font-weight: 700; }
+.messages { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.5rem; }
+.messages li { display: flex; flex-direction: column; }
+.messages .author { font-weight: 700; }
+.messages .age { color: var(--dim); font-size: 0.85rem; }
+.setting { display: flex; flex-direction: column; gap: 0.35rem; }

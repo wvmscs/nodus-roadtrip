@@ -3,8 +3,9 @@
 //! The link to the B2 group, in the browser: the page is served by `b2 web` of the user's
 //! B2 node (`b2 web --page <the built app>`), and uses its HTTP API. Roadtrip gives its
 //! data to a group as the data of the app `org.nodusretis.roadtrip`, and receives the data
-//! of the other members in the node's live events. B2 encrypts it for the members of the
-//! group; it does not read it.
+//! of the other members in the node's live events. The group voice is B2's live voice in
+//! the group, and the texts are the group's messages. B2 encrypts all of it for the
+//! members of the group; it does not read Roadtrip's data.
 
 use base64::Engine;
 use futures_channel::mpsc::UnboundedSender;
@@ -20,6 +21,7 @@ const LOGIN: &str = "api/login";
 const CHANNELS: &str = "api/channels";
 const ACTION: &str = "api/action";
 const EVENTS: &str = "api/events";
+const LIVE: &str = "api/live";
 
 /// What the node of `b2 web` says of the user.
 #[derive(Clone, Debug, PartialEq, Deserialize)]
@@ -134,6 +136,93 @@ pub async fn send(group: &str, data: &[u8]) -> Result<(), String> {
     }
 }
 
+async fn post<B: Serialize>(path: &str, body: &B) -> Result<serde_json::Value, String> {
+    let r = Request::post(path)
+        .json(body)
+        .map_err(|e| e.to_string())?
+        .send()
+        .await
+        .map_err(|e| e.to_string())?;
+    if !r.ok() {
+        return Err(format!("HTTP {}", r.status()));
+    }
+    r.json().await.map_err(|e| e.to_string())
+}
+
+#[derive(Serialize)]
+struct ConversationRef<'a> {
+    #[serde(rename = "type")]
+    kind: &'static str,
+    id: &'a str,
+}
+
+#[derive(Serialize)]
+#[serde(tag = "op")]
+enum LiveSend<'a> {
+    #[serde(rename = "voice_open")]
+    Open { conversation: ConversationRef<'a> },
+    #[serde(rename = "voice_frames")]
+    Frames {
+        burst: &'a str,
+        frames: &'a [String],
+    },
+    #[serde(rename = "voice_close")]
+    Close { burst: &'a str, cancel: bool },
+}
+
+/// Opens a voice message to the group (B2's live voice, encrypted for the members);
+/// returns its identifier.
+pub async fn voice_open(group: &str) -> Result<String, String> {
+    let answer = post(
+        LIVE,
+        &LiveSend::Open {
+            conversation: ConversationRef {
+                kind: "channel",
+                id: group,
+            },
+        },
+    )
+    .await?;
+    answer["id"]
+        .as_str()
+        .map(str::to_string)
+        .ok_or_else(|| "no voice message identifier".to_string())
+}
+
+/// Sends frames (AAC, base64) in the open voice message.
+pub async fn voice_frames(burst: &str, frames: &[String]) -> Result<(), String> {
+    post(LIVE, &LiveSend::Frames { burst, frames })
+        .await
+        .map(drop)
+}
+
+pub async fn voice_close(burst: &str) -> Result<(), String> {
+    post(
+        LIVE,
+        &LiveSend::Close {
+            burst,
+            cancel: false,
+        },
+    )
+    .await
+    .map(drop)
+}
+
+/// What the group gives to the app, from the live events of the node.
+pub enum Incoming {
+    /// Data of Roadtrip from a member.
+    Data(Received),
+    /// A part of a voice message of a member: `phase` is `started`, `frames`, `ended` or
+    /// `canceled`; the frames are AAC in base64.
+    Voice {
+        burst: String,
+        phase: String,
+        frames: Vec<String>,
+    },
+    /// A text of a member.
+    Text { author: String, text: String },
+}
+
 /// Data of Roadtrip received from a member of the group.
 pub struct Received {
     pub peer: String,
@@ -157,14 +246,28 @@ struct Event {
     data: String,
     #[serde(default)]
     verified: bool,
+    #[serde(default)]
+    burst: String,
+    #[serde(default)]
+    phase: String,
+    #[serde(default)]
+    frames: Vec<String>,
+    #[serde(default)]
+    text: String,
+    #[serde(default)]
+    outgoing: bool,
+    #[serde(default)]
+    hidden: bool,
+    #[serde(default)]
+    retracted: bool,
 }
 
-/// Follows the live events of the node and gives the data of Roadtrip received in `group`
-/// from the other members, until the stream ends or `tx` is closed.
+/// Follows the live events of the node and gives what the other members send in `group`
+/// (Roadtrip's data, voice, texts), until the stream ends or `tx` is closed.
 pub async fn listen(
     group: String,
     me: String,
-    tx: UnboundedSender<Received>,
+    tx: UnboundedSender<Incoming>,
 ) -> Result<(), String> {
     let mut source = EventSource::new(EVENTS).map_err(|e| e.to_string())?;
     let mut sub = source.subscribe("message").map_err(|e| e.to_string())?;
@@ -176,19 +279,35 @@ pub async fn listen(
             continue;
         };
         let in_group = e.conversation.as_ref().is_some_and(|c| c.id == group);
-        if e.event != "app_data" || e.app != APP_ID || !in_group || e.author == me {
+        if !in_group || e.author == me {
             continue;
         }
-        let Ok(data) = base64::engine::general_purpose::STANDARD.decode(&e.data) else {
-            continue;
+        let incoming = match e.event.as_str() {
+            "app_data" if e.app == APP_ID => {
+                let Ok(data) = base64::engine::general_purpose::STANDARD.decode(&e.data) else {
+                    continue;
+                };
+                Incoming::Data(Received {
+                    peer: e.author,
+                    name: e.author_nick,
+                    data,
+                    verified: e.verified,
+                })
+            }
+            "live_voice" => Incoming::Voice {
+                burst: e.burst,
+                phase: e.phase,
+                frames: e.frames,
+            },
+            "message" if !e.outgoing && !e.hidden && !e.retracted && !e.text.is_empty() => {
+                Incoming::Text {
+                    author: e.author_nick,
+                    text: e.text,
+                }
+            }
+            _ => continue,
         };
-        let received = Received {
-            peer: e.author,
-            name: e.author_nick,
-            data,
-            verified: e.verified,
-        };
-        if tx.unbounded_send(received).is_err() {
+        if tx.unbounded_send(incoming).is_err() {
             break;
         }
     }

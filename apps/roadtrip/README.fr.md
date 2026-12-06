@@ -32,7 +32,24 @@ English version: [`README.md`](README.md).
   données des autres membres. B2 les chiffre pour les membres du groupe. La démo ne
   partage rien.
 
-Pas encore : le son du casque, les commandes vocales, les applications natives (iOS,
+- **Voix de groupe** : avec un groupe, le motard parle au groupe en alternat (il maintient
+  le gros bouton, ou appuie une fois sur le bouton du casque pour ouvrir et une fois pour
+  fermer) ou en interphone ouvert (le micro envoie quand le motard parle). Un son court dit
+  que le micro s'ouvre et se ferme. La voix des autres se joue à mesure qu'elle arrive.
+  C'est la voix en direct de B2 dans le groupe (AAC-LC 16 kHz mono, trames de 64 ms, le
+  format des applis bitchat) ; B2 la chiffre pour les membres. Le système choisit
+  l'appareil audio : le casque Bluetooth quand il est connecté ; son nom s'affiche sous le
+  bouton.
+- **Textes en route** : un texte du groupe donne un son court, ou il est lu à voix haute
+  (réglage). Il attend dans les messages, affichés à l'arrêt ; « Lire les messages » lit
+  ceux qui ne sont pas lus.
+- **Réglages** (écran à l'arrêt) : alternat ou interphone ouvert ; un son ou lu à voix
+  haute. Gardés sur l'appareil.
+
+Pour envoyer la voix, le navigateur doit encoder l'AAC (WebCodecs) : Safari et Chrome sur
+macOS, iOS et Android le font. Sinon, le motard entend les autres et l'appli le dit.
+
+Pas encore : les commandes vocales, l'appel privé, les applications natives (iOS,
 Android).
 
 ## Construire et essayer
