@@ -11,7 +11,7 @@ English version: [`README.md`](README.md).
 - `apps/roadtrip` : l'application, dans un navigateur web pour l'instant : l'écran de
   conduite (son seulement), l'écran à l'arrêt (carte hors ligne, groupe, point de
   rendez-vous), le GPS avec l'accord de l'utilisateur, et une démo avec un convoi simulé.
-  Le lien avec le groupe B2 vient ensuite.
+  La page servie par `b2 web` d'un nœud B2 partage la position avec un groupe du nœud.
 
 Conception : [`docs/design.fr.md`](docs/design.fr.md)
 ([`docs/design.md`](docs/design.md)).

@@ -16,6 +16,7 @@ use roadtrip_core::Lang;
 
 use crate::demo::{Demo, DEFAULT_START};
 use crate::device::{self, map, Gps, GpsEvent};
+use crate::group::{self, Node};
 use crate::texts::{age, texts};
 
 const SETTINGS_KEY: &str = "roadtrip.settings";
@@ -39,17 +40,53 @@ fn save_settings(settings: &Settings) {
     }
 }
 
-/// The data that Roadtrip gives to the group. B2 carries it to the members (app data of
-/// the group); the link to the B2 node of the device comes with the shared core.
-fn to_group(_data: Option<Vec<u8>>) {}
+/// The B2 group that the trip shares its data with: none in the demo, or when the page is
+/// not served by `b2 web`.
+#[derive(Clone, Copy)]
+struct Link {
+    group: Signal<Option<String>>,
+    error: Signal<Option<String>>,
+}
 
-/// Follows the source of the position until the task is cancelled.
-async fn run(
-    source: Source,
+impl Link {
+    /// Gives data of Roadtrip to the group, which B2 carries to its members.
+    fn share(self, data: Option<Vec<u8>>) {
+        let (Some(data), Some(group)) = (data, self.group.peek().clone()) else {
+            return;
+        };
+        let mut error = self.error;
+        spawn(async move {
+            if let Err(e) = group::send(&group, &data).await {
+                error.set(Some(e));
+            }
+        });
+    }
+}
+
+/// Gives the data of the other members of the group to the trip, until the task is
+/// cancelled.
+async fn receive(
+    group: String,
+    me: String,
     mut trip: Signal<Trip>,
-    mut now: Signal<u64>,
     mut error: Signal<Option<String>>,
 ) {
+    let (tx, mut rx) = unbounded();
+    let listen = group::listen(group, me, tx);
+    let apply = async move {
+        while let Some(r) = rx.next().await {
+            let _ = trip.write().on_data(&r.peer, &r.name, &r.data, r.verified);
+        }
+    };
+    let (result, ()) = futures_util::join!(listen, apply);
+    if let Err(e) = result {
+        error.set(Some(e));
+    }
+}
+
+/// Follows the source of the position until the task is cancelled.
+async fn run(source: Source, mut trip: Signal<Trip>, mut now: Signal<u64>, link: Link) {
+    let mut error = link.error;
     match source {
         Source::Gps => {
             let (tx, mut rx) = unbounded();
@@ -63,7 +100,7 @@ async fn run(
                     GpsEvent::Fix(fix) => {
                         error.set(None);
                         let (_, out) = trip.write().on_fix(fix);
-                        to_group(out);
+                        link.share(out);
                         now.set(device::now_ms());
                     }
                     GpsEvent::Error(e) => error.set(Some(e)),
@@ -78,8 +115,8 @@ async fn run(
                 let step = demo.step(t);
                 {
                     let mut trip = trip.write();
-                    let (_, out) = trip.on_fix(step.fix);
-                    to_group(out);
+                    // The demo shares nothing: its positions are not real.
+                    trip.on_fix(step.fix);
                     for (peer, name, data) in &step.data {
                         let _ = trip.on_data(peer, name, data, true);
                     }
@@ -110,19 +147,105 @@ pub fn App() -> Element {
     let t = texts(lang);
     let trip = use_signal(|| Trip::new(load_settings()));
     let mut source = use_signal(|| None::<Source>);
-    let mut task = use_signal(|| None::<Task>);
+    let mut tasks = use_signal(Vec::<Task>::new);
     let now = use_signal(device::now_ms);
     let error = use_signal(|| None::<String>);
+    // The node of `b2 web` that serves the page: `None` while asking it.
+    let mut node = use_signal(|| None::<Node>);
+    let mut groups = use_signal(Vec::<group::Group>::new);
+    let mut chosen = use_signal(|| None::<String>);
+    let active = use_signal(|| None::<String>);
+    let link = use_context_provider(|| Link {
+        group: active,
+        error,
+    });
+
+    let ask_node = move || {
+        spawn(async move {
+            let n = group::node().await;
+            if matches!(n, Node::Ready(_)) {
+                match group::groups().await {
+                    Ok(list) => groups.set(list),
+                    Err(e) => {
+                        let mut error = link.error;
+                        error.set(Some(e));
+                    }
+                }
+            }
+            node.set(Some(n));
+        });
+    };
+    use_hook(ask_node);
 
     let mut start = move |s: Source| {
+        let mut active = link.group;
+        // Only the real position goes to the group.
+        let shared = if s == Source::Gps { chosen() } else { None };
+        active.set(shared.clone());
         source.set(Some(s));
-        task.set(Some(spawn(run(s, trip, now, error))));
+        let mut list = vec![spawn(run(s, trip, now, link))];
+        if let (Some(g), Some(Node::Ready(me))) = (shared, node()) {
+            list.push(spawn(receive(g, me.peer_id, trip, error)));
+        }
+        tasks.set(list);
     };
     let stop = move |_| {
-        if let Some(t) = task.take() {
+        for t in tasks.take() {
             t.cancel();
         }
+        let mut active = link.group;
+        active.set(None);
         source.set(None);
+    };
+
+    let mut code = use_signal(String::new);
+    let node_part = match node() {
+        None => rsx! {},
+        Some(Node::Absent) => rsx! {
+            p { class: "note", "{t.no_node}" }
+        },
+        Some(Node::Locked) => rsx! {
+            form {
+                class: "row",
+                onsubmit: move |e| {
+                    e.prevent_default();
+                    spawn(async move {
+                        match group::login(code.peek().trim()).await {
+                            Ok(()) => ask_node(),
+                            Err(e) => {
+                        let mut error = link.error;
+                        error.set(Some(e));
+                    },
+                        }
+                    });
+                },
+                input {
+                    r#type: "password",
+                    placeholder: "{t.access_code}",
+                    value: "{code}",
+                    oninput: move |e| code.set(e.value()),
+                }
+                button { r#type: "submit", "{t.connect}" }
+            }
+        },
+        Some(Node::Ready(me)) => rsx! {
+            label { class: "row",
+                span { "{t.group} ({me.nickname})" }
+                select {
+                    onchange: move |e| {
+                        let v = e.value();
+                        chosen.set((!v.is_empty()).then_some(v));
+                    },
+                    option { value: "", "{t.no_group}" }
+                    for (id, name) in groups() {
+                        option { key: "{id}", value: "{id}", "{name}" }
+                    }
+                }
+            }
+            if groups().is_empty() {
+                p { class: "note", "{t.join_first}" }
+            }
+        },
     };
 
     let screen = match source() {
@@ -131,6 +254,7 @@ pub fn App() -> Element {
                 h1 { "{t.title}" }
                 p { class: "lead", "{t.welcome}" }
                 p { class: "consent", "{t.consent}" }
+                {node_part}
                 button { class: "big", onclick: move |_| start(Source::Gps), "{t.use_gps}" }
                 button { class: "quiet", onclick: move |_| start(Source::Demo), "{t.demo}" }
             }
@@ -213,6 +337,7 @@ fn Stopped(
     on_stop: EventHandler<MouseEvent>,
 ) -> Element {
     let t = texts(lang);
+    let link = use_context::<Link>();
     let mut forced = use_signal(|| None::<Mode>);
     let tr = trip.read();
     let mode = match tr.mode() {
@@ -280,7 +405,7 @@ fn Stopped(
                         onclick: move |_| {
                             let hide = !trip.peek().hidden();
                             let out = trip.write().set_hidden(hide, device::now_ms());
-                            to_group(out);
+                            link.share(out);
                         },
                         if hidden { "{t.hidden}" } else { "{t.hide}" }
                     }
@@ -325,7 +450,7 @@ fn Stopped(
                             class: "quiet",
                             onclick: move |_| {
                                 let out = trip.write().set_meeting_point(None, "", device::now_ms());
-                                to_group(out.ok());
+                                link.share(out.ok());
                             },
                             "{t.meeting_cancel}"
                         }
@@ -335,7 +460,7 @@ fn Stopped(
                             onclick: move |_| {
                                 let here = trip.peek().motion().position();
                                 let out = trip.write().set_meeting_point(here, t.meeting_label, device::now_ms());
-                                to_group(out.ok());
+                                link.share(out.ok());
                             },
                             "{t.meeting_here}"
                         }

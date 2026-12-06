@@ -17,9 +17,11 @@ publish = false
 roadtrip-core = { path = "../../crates/roadtrip-core" }
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
+base64 = "0.22"
 dioxus = { version = "0.7", features = ["web"] }
 futures-channel = "0.3"
 futures-util = { version = "0.3", default-features = false, features = ["std"] }
+gloo-net = { version = "0.6", default-features = false, features = ["http", "json", "eventsource"] }
 gloo-timers = { version = "0.3", features = ["futures"] }
 js-sys = "0.3"
 serde = { version = "1", features = ["derive"] }

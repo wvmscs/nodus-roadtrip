@@ -25,9 +25,15 @@ English version: [`README.md`](README.md).
   position (ou Annecy). Chaque motard simulé applique les règles de `roadtrip-core` et
   donne ses données à cet appareil, comme B2 les transporte dans le groupe.
 
-Pas encore : le lien avec le groupe B2 (les données que l'application donne au groupe
-restent sur l'appareil), le son du casque, les commandes vocales, les applications natives
-(iOS, Android).
+- **Groupe B2** : quand `b2 web` du nœud B2 de l'utilisateur sert la page, l'utilisateur
+  se connecte avec le code d'accès de `b2 web` et choisit un canal du nœud comme groupe.
+  L'application donne alors ses données au groupe (position, « position masquée », point
+  de rendez-vous), comme données de l'application `org.nodusretis.roadtrip`, et reçoit les
+  données des autres membres. B2 les chiffre pour les membres du groupe. La démo ne
+  partage rien.
+
+Pas encore : le son du casque, les commandes vocales, les applications natives (iOS,
+Android).
 
 ## Construire et essayer
 
@@ -38,6 +44,12 @@ dx build --platform web --release        # target/dx/roadtrip/release/web/public
 dx serve --platform web                  # http://localhost:8080
 ```
 
+Avec un groupe B2 : le nœud de l'utilisateur sert l'application construite avec `b2 web`.
+
+```sh
+b2 web --page target/dx/roadtrip/release/web/public
+```
+
 Le navigateur ne donne la position qu'à une page servie en HTTPS, ou depuis `localhost`.
 
 ## Fichiers
@@ -46,6 +58,7 @@ Le navigateur ne donne la position qu'à une page servie en HTTPS, ou depuis `lo
 | --- | --- |
 | `src/app.rs` | Les écrans |
 | `src/device.rs` | Les services de l'appareil : horloge, langue, GPS, voix, stockage, carte |
+| `src/group.rs` | Le lien avec le groupe B2, par l'API HTTP de `b2 web` |
 | `src/demo.rs` | Le convoi simulé |
 | `src/texts.rs` | Les textes en français et en anglais |
 | `public/map.js` | La carte : MapLibre GL JS avec le fichier de région, gardé dans le navigateur |

@@ -11,6 +11,8 @@ mod demo;
 #[cfg(target_arch = "wasm32")]
 mod device;
 #[cfg(target_arch = "wasm32")]
+mod group;
+#[cfg(target_arch = "wasm32")]
 mod texts;
 
 fn main() {

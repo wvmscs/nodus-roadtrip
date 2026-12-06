@@ -75,7 +75,10 @@ aside { width: 22rem; max-width: 100%; padding: 1rem; border-left: 1px solid var
 .members .silent .phrase { color: var(--dim); }
 
 @media (max-width: 760px) {
-    .stopped .body { flex-direction: column; }
+    /* The page scrolls: the map, then the group. */
+    html, body, #main { height: auto; min-height: 100%; }
+    .app { min-height: 100vh; min-height: 100dvh; }
+    .stopped .body { flex-direction: column; flex: none; }
     aside { width: 100%; border-left: none; border-top: 1px solid var(--line); }
     .map { min-height: 45vh; }
 }

@@ -25,8 +25,13 @@ Version française : [`README.fr.md`](README.fr.md).
   Annecy). Each simulated rider runs the rules of `roadtrip-core` and gives its data to
   this device, as B2 carries it in the group.
 
-Not yet: the link to the B2 group (the data that the app gives to the group stays on the
-device), the sound of the headset, the voice commands, the native apps (iOS, Android).
+- **B2 group**: when `b2 web` of the user's B2 node serves the page, the user logs in with
+  the access code of `b2 web` and chooses a channel of the node as the group. The app then
+  gives its data to the group (position, « position hidden », meeting point), as the data
+  of the app `org.nodusretis.roadtrip`, and receives the data of the other members. B2
+  encrypts it for the members of the group. The demo shares nothing.
+
+Not yet: the sound of the headset, the voice commands, the native apps (iOS, Android).
 
 ## Build and try
 
@@ -37,6 +42,12 @@ dx build --platform web --release        # target/dx/roadtrip/release/web/public
 dx serve --platform web                  # http://localhost:8080
 ```
 
+With a B2 group: the user's node serves the built app with `b2 web`.
+
+```sh
+b2 web --page target/dx/roadtrip/release/web/public
+```
+
 The browser gives the position only to a page served over HTTPS, or from `localhost`.
 
 ## Files
@@ -45,6 +56,7 @@ The browser gives the position only to a page served over HTTPS, or from `localh
 | --- | --- |
 | `src/app.rs` | The screens |
 | `src/device.rs` | The services of the device: clock, language, GPS, voice, storage, map |
+| `src/group.rs` | The link to the B2 group, through the HTTP API of `b2 web` |
 | `src/demo.rs` | The simulated convoy |
 | `src/texts.rs` | The texts in French and in English |
 | `public/map.js` | The map: MapLibre GL JS with the region file, kept in the browser |

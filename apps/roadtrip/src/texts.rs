@@ -32,6 +32,12 @@ pub struct Texts {
     pub region_none: &'static str,
     pub region_help: &'static str,
     pub unverified: &'static str,
+    pub no_node: &'static str,
+    pub access_code: &'static str,
+    pub connect: &'static str,
+    pub group: &'static str,
+    pub no_group: &'static str,
+    pub join_first: &'static str,
 }
 
 const FR: Texts = Texts {
@@ -61,6 +67,12 @@ const FR: Texts = Texts {
     region_none: "Aucune carte",
     region_help: "Choisissez le fichier .pmtiles de la région avant le départ. La carte marche ensuite sans réseau.",
     unverified: "non vérifié",
+    no_node: "Page ouverte hors d'un nœud B2 : pas de groupe. La démo marche.",
+    access_code: "Code d'accès de b2 web",
+    connect: "Se connecter",
+    group: "Groupe",
+    no_group: "Aucun (rien n'est partagé)",
+    join_first: "Rejoignez d'abord un canal du groupe dans NodusRetis.",
 };
 
 const EN: Texts = Texts {
@@ -90,6 +102,12 @@ const EN: Texts = Texts {
     region_none: "No map",
     region_help: "Choose the .pmtiles file of the region before you leave. The map then works without a network.",
     unverified: "not verified",
+    no_node: "Page opened outside a B2 node: no group. The demo works.",
+    access_code: "Access code of b2 web",
+    connect: "Log in",
+    group: "Group",
+    no_group: "None (nothing is shared)",
+    join_first: "First join a channel of the group in NodusRetis.",
 };
 
 pub fn texts(lang: Lang) -> &'static Texts {
