@@ -94,5 +94,11 @@ jobs:
             cargo sweep --maxsize 30GB "$p" | tail -n 1
             echo "$p/target: $(du -sh "$p/target" | cut -f1)"
           done
+          # The size of every folder this workflow writes outside its workspace.
+          for d in "${ROADTRIP_CACHE:-${XDG_CACHE_HOME:-$HOME/.cache}/nodus-roadtrip}" \
+                   "${GRADLE_USER_HOME:-$HOME/.gradle}" "${CARGO_HOME:-$HOME/.cargo}" \
+                   "$HOME/.local/share/.dx"; do
+            if [[ -d "$d" ]]; then echo "$d: $(du -sh "$d" | cut -f1)"; else echo "$d: absent"; fi
+          done
           # The free space of the runner's machine, for its operator.
           df -h ~
