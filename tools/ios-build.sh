@@ -152,7 +152,9 @@ if [[ "$mode" != --install ]]; then
     || { echo "a shallow clone: the build number needs the whole history (git fetch --unshallow)" >&2; exit 1; }
   code="$(git -C "$root" rev-list --count HEAD)"
   commit="$(git -C "$root" rev-parse --short=12 HEAD)"
-  version="$(sed -n '/^version = /{s/^version = "\(.*\)"/\1/p;q}' "$app/Cargo.toml")"
+  # awk, not sed: macOS's sed refuses « {…;q} » (a « ; » is needed before « } »).
+  version="$(awk -F'"' '/^version = / { print $2; exit }' "$app/Cargo.toml")"
+  [[ -n "$version" ]] || { echo "no version in $app/Cargo.toml" >&2; exit 1; }
   label="$version $commit (built $(date -u +%Y-%m-%d))"
   echo "Roadtrip $label (build $code)"
   rm -rf "$app/target/dx/roadtrip/release/ios"
