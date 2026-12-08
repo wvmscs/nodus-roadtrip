@@ -27,6 +27,11 @@ ndk="$ANDROID_HOME/ndk/27.2.12479018"
 export ANDROID_NDK_HOME="$ndk" NDK_HOME="$ndk"
 bt="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -n 1)"
 llvm="$ndk/toolchains/llvm/prebuilt/linux-x86_64/bin"
+# The tools of the checks of A12, before the long build: zipalign knows 16 KB pages (-P)
+# from build-tools 35.
+"$bt/zipalign" -h 2>&1 | grep -q -- "-P" \
+  || { echo "$bt/zipalign has no option -P: sdkmanager --install \"build-tools;35.0.0\"" >&2; exit 1; }
+[[ -x "$llvm/llvm-readelf" ]] || { echo "no llvm-readelf in the NDK" >&2; exit 1; }
 
 # dx of the lock file's dioxus.
 want="$(awk '/^name = "dioxus"$/ { getline; gsub(/[^0-9.]/, ""); print; exit }' "$app/Cargo.lock")"
@@ -93,7 +98,10 @@ for abi in arm64-v8a x86_64; do
     tmp="$(mktemp)"
     unzip -p "$unsigned" "$f" >"$tmp"
     # Each LOAD segment aligned on 16 KB (2**14) or more.
-    bad="$("$llvm/llvm-readelf" -lW "$tmp" | awk '$1 == "LOAD" { a = strtonum($NF); if (a < 16384) print a }')"
+    bad=""
+    for a in $("$llvm/llvm-readelf" -lW "$tmp" | awk '$1 == "LOAD" { print $NF }'); do
+      (( a < 16384 )) && bad="$bad $a"
+    done
     rm -f "$tmp"
     if [[ -n "$bad" ]]; then
       echo "FAILED: $f has LOAD segments aligned on $bad" >&2
