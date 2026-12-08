@@ -40,7 +40,7 @@ and external, when the app is uninstalled (A15;
 https://developer.android.com/training/data-storage/app-specific).
 It takes about 50 MB of storage per language and some seconds, in the background: the
 map shows before (A7), and a voice command said meanwhile gets the earcon « not ready ».
-The APK with both models weighs about 120 MB (models 83 MB, libraries, page); the build
+The APK with both models weighs about 117 MB (models 83 MB, libraries for arm64-v8a and x86_64, page); the build
 writes its size.
 
 ### The voice on the air

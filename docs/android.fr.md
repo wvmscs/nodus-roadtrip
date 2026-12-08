@@ -40,7 +40,7 @@ propre à l'application, interne et externe, à sa désinstallation (A15 ;
 https://developer.android.com/training/data-storage/app-specific). Cela prend environ 50 Mo de stockage par langue et
 quelques secondes, en arrière-plan : la carte s'affiche avant (A7), et une commande dite
 pendant ce temps reçoit le son « pas prêt ». L'APK avec les deux modèles pèse environ
-120 Mo (modèles 83 Mo, bibliothèques, page) ; la construction écrit sa taille.
+117 Mo (modèles 83 Mo, bibliothèques pour arm64-v8a et x86_64, page) ; la construction écrit sa taille.
 
 ### La voix sur les ondes
 
