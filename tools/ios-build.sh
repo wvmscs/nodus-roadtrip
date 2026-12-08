@@ -199,7 +199,7 @@ echo "== devices"
 find_devices
 ((problems == 0 && ${#devices[@]} > 0)) || { echo "ios-build: fix the above, then: tools/ios-build.sh --install" >&2; exit 1; }
 
-echo "== install"
+echo "== install (keep each device unlocked until the end: iOS refuses to install on a locked one)"
 failed=0
 for dev in "${devices[@]}"; do
   case "$dev" in
@@ -208,5 +208,8 @@ for dev in "${devices[@]}"; do
   esac
 done
 echo "ios-build: Roadtrip installed on $((${#devices[@]} - failed)) of ${#devices[@]} device(s)."
+if ((failed > 0)); then
+  echo "« The device is locked »: unlock it, then: tools/ios-build.sh --install" >&2
+  exit 1
+fi
 echo "First launch: Settings > General > VPN & Device Management > trust the developer."
-((failed == 0))
