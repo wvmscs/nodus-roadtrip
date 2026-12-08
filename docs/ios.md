@@ -33,15 +33,25 @@ Rust through `objc2`, as `b2-ios-services` does for NodusRetis.
 | Ride with the screen locked | foreground service `RideService` | background modes `location` and `audio` |
 
 Why not the services of `b2-ios-services`: they play the voice on the loudspeaker, like a
-walkie-talkie, and do not route it to a Bluetooth headset; Roadtrip needs the headset
-(I10). The voice on the air is the same as on Android and on the web (A6): AAC-LC,
+walkie-talkie (`play.rs`, its README), and do not route it to a Bluetooth headset; Roadtrip
+needs the headset (I10). As on Android, where Roadtrip has its own Kotlin beside the
+NodusRetis app's, Roadtrip has its own code for the phone's services. The voice on the air is the same as on Android and on the web (A6): AAC-LC,
 16 kHz, mono, 16 kbit/s, frames of 1024 samples, from `roadtrip_core::voice::air`.
 
-Why not Vosk: Vosk publishes no library for iOS. Apple's speech recognition, on the device
-only, listens to the same sentences (`contextualStrings` = the grammar of
-`roadtrip_core::command`); the transcript goes to the same `resolve` as on Android. When
-the phone cannot recognise the language on the device, the app says that voice commands
-are not available; it never sends the voice to a server.
+Why not Vosk: Vosk publishes no library for iOS at a fixed version. Its site lists builds
+for Android, Linux, Windows and macOS; the iOS library is given by its authors on request
+(the README of react-native-vosk, https://github.com/riderodd/react-native-vosk, says to
+ask contact@alphacephei.com; that package carries a copy of `libvosk.xcframework` without
+a version). Apple's speech recognition, on the device only, hears the voice instead.
+
+Apple's recognition is not limited to a grammar: `contextualStrings` (the sentences of
+`roadtrip_core::command::grammar`) only makes them more likely. So the transcript goes
+first through `roadtrip_core::command::closest`: the sentence of the grammar nearest to
+what was heard (the same similarity as `resolve`, at least 0.7), or nothing, which is the
+« not understood » of Vosk's `[unk]`. Only a sentence of the grammar goes on to `parse`
+and `resolve`, as on Android and on the web. When the phone cannot recognise the language
+on the device, the app says that voice commands are not available; it never sends the
+voice to a server.
 
 ## 1. Requirements
 
@@ -64,8 +74,8 @@ check on an iPhone, through the Internet.
 | I9 | The phone's voice reads the texts while riding. | iPhone. |
 | I10 | The voice goes through a Bluetooth headset when one is connected (microphone and earphones); otherwise the loudspeaker. | iPhone, with a Bluetooth headset. |
 | I11 | The headset buttons reach the app (talk, voice command). | iPhone, with a Bluetooth headset. |
-| I12 | Voice commands are recognised on the phone only. | Code: `requiresOnDeviceRecognition = true`; no recognition when `supportsOnDeviceRecognition` is false. |
-| I13 | The app runs on iOS 15 and later (the oldest device: an iPad on iPadOS 15). | Build: `deployment_target = "15.0"`; Apple check: no call newer than iOS 15 without a version test. |
+| I12 | Voice commands are recognised on the phone only, and only the sentences of the grammar give a command. | Code: `requiresOnDeviceRecognition = true`; no recognition when `supportsOnDeviceRecognition` is false. `roadtrip-core` tests of `closest`: a sentence of the grammar said with other words around it gives the sentence; a sentence out of the grammar gives nothing. |
+| I13 | The app runs on iOS 15 and later (the oldest device: an iPad on iPadOS 15). | Build: `deployment_target = "15.0"`. Code: each Apple function used is in the table of section 2 with the first iOS version that has it, all 15 or older (from Apple's pages); `objc2` sends messages at run time, so neither the compiler nor the Apple check sees a newer call. iPad on iPadOS 15. |
 | I14 | The services' code compiles for iOS without warnings. | Apple check. |
 | I15 | Uninstalling leaves nothing of the rider on the phone. | iPhone (as A15): iOS deletes the app's container. |
 
@@ -78,23 +88,23 @@ dioxus) apply. In addition:
 | --- | --- | --- | --- |
 | Xcode, iOS SDK | the owner's Xcode (the build writes its version) | the owner's Mac | https://developer.apple.com/documentation/xcode-release-notes |
 | `objc2` and its framework crates | 0.6 / 0.3, as locked | `crates/roadtrip-ios/Cargo.toml`, `apps/roadtrip/Cargo.lock` | https://docs.rs/objc2 ; the same as `b2-ios-services` |
-| `libc`, `mio` | 0.2.189, 1.2.4 (locked) | `apps/roadtrip/Cargo.lock` | `sysinfo` 0.38 (through Arti) calls `proc_pidinfo` on iOS, which `libc` 0.2.190 made macOS-only; `mio` 1.2.5 needs `libc` 0.2.190 |
+| `libc`, `mio` | 0.2.189, 1.2.4 (locked) | `apps/roadtrip/Cargo.lock` | `sysinfo` 0.38 (through Arti) calls `proc_pidinfo` on iOS, which `libc` 0.2.190 made macOS-only; `mio` 1.2.5 needs `libc` 0.2.190. The NodusRetis app's iOS build sets the same versions before each build (`cargo update --precise`); here the app's lock file is in the repository, so they are in it, for every target |
 
 The Apple functions used, and the page that justifies each:
 
-| Function | Where | Reference |
-| --- | --- | --- |
-| `[ios]` of `Dioxus.toml`: `deployment_target`, `background_modes`, `plist` (the usage texts) | `apps/roadtrip/Dioxus.toml` | dioxus-cli 0.7.10, `src/config/manifest.rs` (`IosConfig`) |
-| Position: `CLLocationManager`, `requestWhenInUseAuthorization`, `allowsBackgroundLocationUpdates`, `showsBackgroundLocationIndicator`; `NSLocationWhenInUseUsageDescription` | `roadtrip-ios` | https://developer.apple.com/documentation/corelocation/handling-location-updates-in-the-background |
-| Audio session: category `playAndRecord`, mode `voiceChat`, options `allowBluetooth` (HFP) and `defaultToSpeaker`; `NSMicrophoneUsageDescription` | `roadtrip-ios` | https://developer.apple.com/documentation/avfaudio/avaudiosession/categoryoptions-swift.struct/allowbluetooth |
-| Capture: `AVAudioEngine.inputNode`, tap; AAC-LC encoder: `AVAudioConverter` to `AVAudioCompressedBuffer`, `kAudioFormatMPEG4AAC` | `roadtrip-ios` | https://developer.apple.com/documentation/avfaudio/avaudioconverter |
-| Playback: `AVAudioConverter` (AAC to PCM), `AVAudioPlayerNode` | `roadtrip-ios` | https://developer.apple.com/documentation/avfaudio/avaudioplayernode |
-| Background modes `audio` and `location` | `Dioxus.toml` `[ios]` | https://developer.apple.com/documentation/bundleresources/information-property-list/uibackgroundmodes |
-| Speech recognition on the device: `SFSpeechRecognizer`, `supportsOnDeviceRecognition`, `SFSpeechAudioBufferRecognitionRequest.requiresOnDeviceRecognition`, `contextualStrings`; `NSSpeechRecognitionUsageDescription` | `roadtrip-ios` | https://developer.apple.com/documentation/speech/sfspeechrecognitionrequest/requiresondevicerecognition |
-| Reading aloud: `AVSpeechSynthesizer`, `AVSpeechSynthesisVoice(language:)` | `roadtrip-ios` | https://developer.apple.com/documentation/avfaudio/avspeechsynthesizer |
-| Headset buttons: `MPRemoteCommandCenter` (`togglePlayPauseCommand`, `nextTrackCommand`, `previousTrackCommand`) | `roadtrip-ios` | https://developer.apple.com/documentation/mediaplayer/mpremotecommandcenter |
-| App's storage, deleted at uninstall: `Library/Application Support` of the container | `src/device/native.rs` | https://developer.apple.com/documentation/foundation/optimizing-your-app-s-data-for-icloud-backup ; https://developer.apple.com/library/archive/documentation/FileManagement/Conceptual/FileSystemProgrammingGuide/FileSystemOverview/FileSystemOverview.html |
-| Development signing and installation: `codesign` with the owner's development profile; `devicectl` (iOS 17 and later), `ios-deploy` (before iOS 17) | `tools/ios-build.sh` | https://developer.apple.com/documentation/xcode/distributing-your-app-to-registered-devices |
+| Function | Since | Where | Reference |
+| --- | --- | --- | --- |
+| `[ios]` of `Dioxus.toml`: `deployment_target`, `background_modes`, `plist` (the usage texts) | — | `apps/roadtrip/Dioxus.toml` | dioxus-cli 0.7.10, `src/config/manifest.rs` (`IosConfig`) |
+| Position: `CLLocationManager`, `requestWhenInUseAuthorization`, `allowsBackgroundLocationUpdates`, `showsBackgroundLocationIndicator`; `NSLocationWhenInUseUsageDescription` | iOS 9 (`allowsBackgroundLocationUpdates`), 11 (`showsBackgroundLocationIndicator`), 14 (instance `authorizationStatus`) | `roadtrip-ios` | https://developer.apple.com/documentation/corelocation/handling-location-updates-in-the-background |
+| Audio session: category `playAndRecord`, mode `voiceChat`, options Bluetooth HFP (bit 0x4) and `defaultToSpeaker`; `NSMicrophoneUsageDescription` | iOS 6 (category, mode `voiceChat`), 8 (option HFP) | `roadtrip-ios` | https://developer.apple.com/documentation/avfaudio/avaudiosession/categoryoptions-swift.struct/allowbluetooth ; iOS 26 renames the option `allowBluetoothHFP` and keeps the old name, deprecated; both are the bit 0x4 (`objc2-avf-audio` 0.3.2, `AVAudioSessionTypes.rs`). The code uses `AllowBluetoothHFP`: the bit sent to iOS is the same on iOS 15; clippy (`-D warnings`) refuses the deprecated name. |
+| Capture: `AVAudioEngine.inputNode`, tap; AAC-LC encoder: `AVAudioConverter` to `AVAudioCompressedBuffer`, `kAudioFormatMPEG4AAC` | iOS 8 (engine), 9 (converter) | `roadtrip-ios` | https://developer.apple.com/documentation/avfaudio/avaudioconverter |
+| Playback: `AVAudioConverter` (AAC to PCM), `AVAudioPlayerNode` | iOS 8 (player node), 9 (converter) | `roadtrip-ios` | https://developer.apple.com/documentation/avfaudio/avaudioplayernode |
+| Background modes `audio` and `location` | iOS 4 | `Dioxus.toml` `[ios]` | https://developer.apple.com/documentation/bundleresources/information-property-list/uibackgroundmodes |
+| Speech recognition on the device: `SFSpeechRecognizer`, `supportsOnDeviceRecognition`, `SFSpeechAudioBufferRecognitionRequest.requiresOnDeviceRecognition`, `contextualStrings`; `NSSpeechRecognitionUsageDescription` | iOS 10 (recogniser, `contextualStrings`), 13 (on the device) | `roadtrip-ios` | https://developer.apple.com/documentation/speech/sfspeechrecognitionrequest/requiresondevicerecognition |
+| Reading aloud: `AVSpeechSynthesizer`, `AVSpeechSynthesisVoice(language:)` | iOS 7 | `roadtrip-ios` | https://developer.apple.com/documentation/avfaudio/avspeechsynthesizer |
+| Headset buttons: `MPRemoteCommandCenter` (`togglePlayPauseCommand`, `nextTrackCommand`, `previousTrackCommand`) | iOS 7.1 | `roadtrip-ios` | https://developer.apple.com/documentation/mediaplayer/mpremotecommandcenter |
+| App's storage, deleted at uninstall: `Library/Application Support` of the container | iOS 2 | `src/device/native.rs` | https://developer.apple.com/documentation/foundation/optimizing-your-app-s-data-for-icloud-backup ; https://developer.apple.com/library/archive/documentation/FileManagement/Conceptual/FileSystemProgrammingGuide/FileSystemOverview/FileSystemOverview.html |
+| Development signing and installation: `codesign` with the owner's development profile; `devicectl` (iOS 17 and later), `ios-deploy` (before iOS 17) | — | `tools/ios-build.sh` | https://developer.apple.com/documentation/xcode/distributing-your-app-to-registered-devices |
 
 ## 3. Path
 

@@ -35,17 +35,28 @@ frameworks d'Apple qui font le travail, appelés depuis Rust par `objc2`, comme
 | Trajet écran verrouillé | service de premier plan `RideService` | modes d'arrière-plan `location` et `audio` |
 
 Pourquoi pas les services de `b2-ios-services` : ils jouent la voix sur le haut-parleur,
-comme un talkie-walkie, et ne l'envoient pas vers un casque Bluetooth ; Roadtrip a besoin
-du casque (I10). La voix sur les ondes est la même que sur Android et sur le web (A6) :
+comme un talkie-walkie (`play.rs`, son README), et ne l'envoient pas vers un casque
+Bluetooth ; Roadtrip a besoin du casque (I10). Comme sur Android, où Roadtrip a son propre
+Kotlin à côté de celui de l'appli NodusRetis, Roadtrip a son propre code pour les services
+du téléphone. La voix sur les ondes est la même que sur Android et sur le web (A6) :
 AAC-LC, 16 kHz, mono, 16 kbit/s, trames de 1024 échantillons, depuis
 `roadtrip_core::voice::air`.
 
-Pourquoi pas Vosk : Vosk ne publie pas de bibliothèque pour iOS. La reconnaissance vocale
-d'Apple, sur l'appareil seulement, écoute les mêmes phrases (`contextualStrings` = la
-grammaire de `roadtrip_core::command`) ; la transcription va au même `resolve` que sur
-Android. Quand le téléphone ne sait pas reconnaître la langue sur l'appareil, l'appli dit
-que les commandes vocales ne sont pas disponibles ; elle n'envoie jamais la voix à un
-serveur.
+Pourquoi pas Vosk : Vosk ne publie pas de bibliothèque pour iOS à une version fixe. Son
+site donne des constructions pour Android, Linux, Windows et macOS ; la bibliothèque iOS
+est donnée par ses auteurs sur demande (le README de react-native-vosk,
+https://github.com/riderodd/react-native-vosk, dit d'écrire à contact@alphacephei.com ; ce
+paquet porte une copie de `libvosk.xcframework` sans version). La reconnaissance vocale
+d'Apple, sur l'appareil seulement, écoute la voix à la place.
+
+La reconnaissance d'Apple n'est pas limitée à une grammaire : `contextualStrings` (les
+phrases de `roadtrip_core::command::grammar`) les rend seulement plus probables. La
+transcription passe donc d'abord par `roadtrip_core::command::closest` : la phrase de la
+grammaire la plus proche de ce qui a été entendu (la même ressemblance que `resolve`, au
+moins 0,7), ou rien, qui est le « pas compris » du `[unk]` de Vosk. Seule une phrase de
+la grammaire va ensuite à `parse` et `resolve`, comme sur Android et sur le web. Quand le
+téléphone ne sait pas reconnaître la langue sur l'appareil, l'appli dit que les commandes
+vocales ne sont pas disponibles ; elle n'envoie jamais la voix à un serveur.
 
 ## 1. Exigences
 
@@ -68,8 +79,8 @@ lié). « iPhone » est un contrôle sur un iPhone, par Internet.
 | I9 | La voix du téléphone lit les textes en roulant. | iPhone. |
 | I10 | La voix passe par un casque Bluetooth quand il y en a un (micro et écouteurs) ; sinon le haut-parleur. | iPhone, avec un casque Bluetooth. |
 | I11 | Les boutons du casque arrivent à l'appli (parler, commande vocale). | iPhone, avec un casque Bluetooth. |
-| I12 | Les commandes vocales sont reconnues sur le téléphone seulement. | Code : `requiresOnDeviceRecognition = true` ; aucune reconnaissance quand `supportsOnDeviceRecognition` est faux. |
-| I13 | L'appli marche sur iOS 15 et plus récent (l'appareil le plus ancien : un iPad sous iPadOS 15). | Construction : `deployment_target = "15.0"` ; contrôle Apple : aucun appel plus récent qu'iOS 15 sans test de version. |
+| I12 | Les commandes vocales sont reconnues sur le téléphone seulement, et seules les phrases de la grammaire donnent une commande. | Code : `requiresOnDeviceRecognition = true` ; aucune reconnaissance quand `supportsOnDeviceRecognition` est faux. Tests `roadtrip-core` de `closest` : une phrase de la grammaire dite avec d'autres mots autour donne la phrase ; une phrase hors grammaire ne donne rien. |
+| I13 | L'appli marche sur iOS 15 et plus récent (l'appareil le plus ancien : un iPad sous iPadOS 15). | Construction : `deployment_target = "15.0"`. Code : chaque fonction d'Apple utilisée est dans le tableau de la section 2 avec la première version d'iOS qui l'a, toutes 15 ou plus anciennes (d'après les pages d'Apple) ; `objc2` envoie les messages à l'exécution, donc ni le compilateur ni le contrôle Apple ne voient un appel plus récent. iPad sous iPadOS 15. |
 | I14 | Le code des services compile pour iOS sans avertissement. | Contrôle Apple. |
 | I15 | La désinstallation ne laisse rien du motard sur le téléphone. | iPhone (comme A15) : iOS efface le conteneur de l'appli. |
 
@@ -82,10 +93,14 @@ dépendances Rust, dioxus) s'appliquent. En plus :
 | --- | --- | --- | --- |
 | Xcode, SDK iOS | le Xcode du propriétaire (la construction écrit sa version) | le Mac du propriétaire | https://developer.apple.com/documentation/xcode-release-notes |
 | `objc2` et ses crates de frameworks | 0.6 / 0.3, verrouillées | `crates/roadtrip-ios/Cargo.toml`, `apps/roadtrip/Cargo.lock` | https://docs.rs/objc2 ; les mêmes que `b2-ios-services` |
-| `libc`, `mio` | 0.2.189, 1.2.4 (verrouillées) | `apps/roadtrip/Cargo.lock` | `sysinfo` 0.38 (par Arti) appelle `proc_pidinfo` sur iOS, que `libc` 0.2.190 a réservé à macOS ; `mio` 1.2.5 demande `libc` 0.2.190 |
+| `libc`, `mio` | 0.2.189, 1.2.4 (verrouillées) | `apps/roadtrip/Cargo.lock` | `sysinfo` 0.38 (par Arti) appelle `proc_pidinfo` sur iOS, que `libc` 0.2.190 a réservé à macOS ; `mio` 1.2.5 demande `libc` 0.2.190. La construction iOS de l'appli NodusRetis met les mêmes versions avant chaque construction (`cargo update --precise`) ; ici le fichier de verrouillage de l'appli est dans le dépôt, donc elles y sont, pour toutes les cibles |
 
-Les fonctions d'Apple utilisées, et la page qui justifie chacune : voir le tableau de la
-section 2 de [`ios.md`](ios.md) (mêmes lignes).
+Les fonctions d'Apple utilisées, la première version d'iOS qui a chacune, et la page qui
+la justifie : voir le tableau de la section 2 d'[`ios.md`](ios.md) (mêmes lignes). L'option
+Bluetooth de la session audio : iOS 26 renomme `allowBluetooth` en `allowBluetoothHFP` et
+garde l'ancien nom, déprécié ; les deux sont le bit 0x4 (`objc2-avf-audio` 0.3.2). Le code
+emploie `AllowBluetoothHFP` : le bit envoyé à iOS est le même sur iOS 15 ; clippy
+(`-D warnings`) refuse le nom déprécié.
 
 ## 3. Parcours
 
