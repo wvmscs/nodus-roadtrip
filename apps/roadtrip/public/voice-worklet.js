@@ -1,13 +1,15 @@
 // SPDX-FileCopyrightText: 2026 William VITAL, FR (wvmscs)
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// The microphone in frames of 1024 samples (64 ms at 16 kHz), the size of an AAC frame of
-// B2's live voice. Runs in the audio thread; public/voice.js encodes the frames.
+// The microphone in frames of the size of an AAC frame of B2's live voice (1024 samples,
+// given by public/voice.js from roadtrip-core). Runs in the audio thread; voice.js encodes
+// the frames.
 "use strict";
 class RoadtripFrames extends AudioWorkletProcessor {
-    constructor() {
+    constructor(options) {
         super();
-        this.frame = new Float32Array(1024);
+        this.size = options.processorOptions.frameSamples;
+        this.frame = new Float32Array(this.size);
         this.filled = 0;
     }
 
@@ -24,7 +26,7 @@ class RoadtripFrames extends AudioWorkletProcessor {
             i += n;
             if (this.filled === this.frame.length) {
                 this.port.postMessage(this.frame, [this.frame.buffer]);
-                this.frame = new Float32Array(1024);
+                this.frame = new Float32Array(this.size);
                 this.filled = 0;
             }
         }

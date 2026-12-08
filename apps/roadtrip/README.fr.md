@@ -1,6 +1,9 @@
 # roadtrip (l'application)
 
-NodusRetis Roadtrip, dans un navigateur web pour l'instant. Les règles sont dans
+NodusRetis Roadtrip : une application Dioxus à deux moteurs, comme l'application
+NodusRetis. La page web (servie par `b2 web` du nœud de l'utilisateur) et les applications
+Android et iOS, qui embarquent leur propre nœud B2 et utilisent les services du téléphone
+(docs/android.fr.md, docs/ios.fr.md). Les règles sont dans
 [`roadtrip-core`](../../crates/roadtrip-core) ; ici, les écrans et les services de
 l'appareil. Conception : [`docs/design.fr.md`](../../docs/design.fr.md).
 
@@ -26,7 +29,9 @@ English version: [`README.md`](README.md).
   donne ses données à cet appareil, comme B2 les transporte dans le groupe.
 
 - **Groupe B2** : quand `b2 web` du nœud B2 de l'utilisateur sert la page, l'utilisateur
-  se connecte avec le code d'accès de `b2 web` et choisit un canal du nœud comme groupe.
+  se connecte avec le code d'accès de `b2 web` ; l'application Android s'ouvre sur son
+  propre nœud, sans code. L'utilisateur rejoint le groupe de la sortie (nom et mot de
+  passe donnés par l'organisateur) ou choisit un canal du nœud comme groupe.
   L'application donne alors ses données au groupe (position, « position masquée », point
   de rendez-vous), comme données de l'application `org.nodusretis.roadtrip`, et reçoit les
   données des autres membres. B2 les chiffre pour les membres du groupe. La démo ne
@@ -67,15 +72,33 @@ macOS, iOS et Android le font. Sinon, le motard entend les autres et l'appli le 
   casque ne peut pas être maintenu dans un navigateur : les commandes sont sur un autre
   bouton que la voix.
 
-Pas encore : les applications natives (iOS, Android).
+Sur Android, le téléphone fait le travail : la position (LocationManager), la voix
+(AudioRecord et le codec AAC de MediaCodec), la lecture à voix haute (TextToSpeech), les
+commandes vocales (Vosk pour Android), les boutons du casque (MediaSession), et un service
+de premier plan garde le trajet actif écran verrouillé. La carte est la même que sur le
+web.
+
+Sur iOS, les frameworks d'Apple font le même travail, appelés depuis Rust par
+[`roadtrip-ios`](../../crates/roadtrip-ios) : la position (Core Location), la voix
+(AVAudioEngine et le codec AAC d'AVAudioConverter, casque Bluetooth par le profil d'appel),
+la lecture à voix haute (AVSpeechSynthesizer), les commandes vocales (la reconnaissance
+vocale du téléphone, sur le téléphone seulement), les boutons du casque
+(MPRemoteCommandCenter) ; les modes d'arrière-plan « audio » et « location » gardent le
+trajet actif écran verrouillé.
 
 ## Construire et essayer
 
+Le verrou de l'application nomme les bibliothèques B2 : toute construction passe par
+`tools/with-b2.sh`, avec `B2_SRC`, un dépôt nodus-retis qui a leur commit.
+
+
 ```sh
 cargo install dioxus-cli --version 0.7.10 --locked
-cd apps/roadtrip
-dx build --platform web --release        # target/dx/roadtrip/release/web/public
-dx serve --platform web                  # http://localhost:8080
+export B2_SRC=<un dépôt nodus-retis>
+tools/with-b2.sh dx build --platform web --release --locked   # apps/roadtrip/target/dx/roadtrip/release/web/public
+tools/with-b2.sh cargo test --locked                          # « Groupe natif » : deux nœuds, par le code de l'application Android
+tools/android-build.sh <dossier>                              # l'APK Android (docs/android.fr.md)
+tools/ios-build.sh                                            # sur un Mac : l'application iOS, signée et installée (docs/ios.fr.md)
 ```
 
 Les modèles de parole ne sont pas dans le dépôt : les mettre dans l'application avant la
@@ -88,7 +111,7 @@ python3 tools/vosk-models.py     # depuis la racine du dépôt ; une fois, envir
 Avec un groupe B2 : le nœud de l'utilisateur sert l'application construite avec `b2 web`.
 
 ```sh
-b2 web --page target/dx/roadtrip/release/web/public
+b2 web --page apps/roadtrip/target/dx/roadtrip/release/web/public
 ```
 
 Le navigateur ne donne la position qu'à une page servie en HTTPS, ou depuis `localhost`.
@@ -98,8 +121,9 @@ Le navigateur ne donne la position qu'à une page servie en HTTPS, ou depuis `lo
 | Fichier | Contenu |
 | --- | --- |
 | `src/app.rs` | Les écrans |
-| `src/device.rs` | Les services de l'appareil : horloge, langue, GPS, voix, stockage, carte |
-| `src/group.rs` | Le lien avec le groupe B2, par l'API HTTP de `b2 web` |
+| `src/device/` | Les services de l'appareil : horloge, langue, GPS, voix, stockage, carte ; `web.rs` ceux du navigateur, `native.rs` ceux du téléphone (par JNI sur Android, `roadtrip-ios` sur iOS) |
+| `src/group/` | Le lien avec le groupe B2 ; `web.rs` par l'API HTTP de `b2 web`, `native.rs` le nœud propre de l'application (et l'essai « Groupe natif ») |
+| `android/` | L'activité Android avec les services du téléphone (`MainActivity.kt`), le manifeste, les règles de réduction |
 | `src/demo.rs` | Le convoi simulé |
 | `src/texts.rs` | Les textes en français et en anglais |
 | `public/commands.js`, `public/vosk*` | Les commandes vocales : reconnaissance de la parole sur l'appareil (Vosk) |

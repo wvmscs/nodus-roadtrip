@@ -2,8 +2,10 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
 # NodusRetis Roadtrip, the app: the riding screen and the stopped screen, the GPS with the
-# user's consent, the offline map of a region, the guidance « find the others ». Built
-# with `dx` for the web first; the native apps come with the shared B2 core.
+# user's consent, the offline map of a region, the guidance « find the others ». One
+# Dioxus app with two engines, as the NodusRetis app: the web page (wasm, feature `web`),
+# served by `b2 web`, and the Android and iOS apps (feature `mobile`), which carry their
+# own B2 node (docs/android.md, docs/ios.md). Built with `dx`, through tools/with-b2.sh (the B2 libraries).
 # Outside the workspace: it has its own Cargo.lock and is built per target.
 [package]
 name = "roadtrip"
@@ -13,23 +15,75 @@ rust-version = "1.92"
 license = "GPL-3.0-or-later"
 publish = false
 
-[dependencies]
-roadtrip-core = { path = "../../crates/roadtrip-core" }
+[features]
+default = ["web"]
+web = ["dioxus/web"]
+mobile = ["dioxus/mobile"]
 
-[target.'cfg(target_arch = "wasm32")'.dependencies]
+[dependencies]
+roadtrip-core = { path = "../../crates/roadtrip-core", default-features = false }
 base64 = "0.22"
-dioxus = { version = "0.7", features = ["web"] }
+dioxus = { version = "0.7" }
 futures-channel = "0.3"
 futures-util = { version = "0.3", default-features = false, features = ["std"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+# The web page: the node of `b2 web` through its HTTP API, the browser's services through
+# web-sys.
+[target.'cfg(target_arch = "wasm32")'.dependencies]
 gloo-net = { version = "0.6", default-features = false, features = ["http", "json", "eventsource"] }
 gloo-timers = { version = "0.3", features = ["futures"] }
 js-sys = "0.3"
-serde = { version = "1", features = ["derive"] }
-serde_json = "1"
 wasm-bindgen = "0.2"
 wasm-bindgen-futures = "0.4"
 web-sys = { version = "0.3", features = [
     "Window", "Navigator", "Document", "Element", "HtmlInputElement", "FileList", "File",
     "Storage", "Geolocation", "Position", "PositionOptions", "Coordinates", "PositionError",
-    "SpeechSynthesis", "SpeechSynthesisUtterance",
+    "SpeechSynthesis", "SpeechSynthesisUtterance", "Location", "History",
 ] }
+
+# The native app: its own B2 node, called in the app's process (no listening), by the B2
+# libraries at one commit of nodus-retis (never a copy of its code).
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+b2-app-core = { git = "https://github.com/wvmscs/nodus-retis", rev = "3ab31c52ebd674a6199e7d92b311d977618822f1" }
+b2-app-node = { git = "https://github.com/wvmscs/nodus-retis", rev = "3ab31c52ebd674a6199e7d92b311d977618822f1" }
+tokio = { version = "1", features = ["sync", "time", "rt-multi-thread"] }
+# The download of the map of a zone (docs/map-download.md): HTTP range requests, through
+# B2's embedded Tor when the node's Tor is on (as b2-lists and b2-blossom), the free space,
+# the file served to the web view. (b2-app-node builds b2-transport-direct with its
+# embedded Tor, feature `arti`.)
+roadtrip-core = { path = "../../crates/roadtrip-core", features = ["extract"] }
+b2-transport-direct = { git = "https://github.com/wvmscs/nodus-retis", rev = "3ab31c52ebd674a6199e7d92b311d977618822f1" }
+bytes = "1"
+http = "1"
+libc = "0.2"
+pmtiles = { version = "=0.28.1", default-features = false }
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "http2", "socks"] }
+
+# Android's services (android/MainActivity.kt), reached through JNI (the version dioxus
+# uses).
+[target.'cfg(target_os = "android")'.dependencies]
+jni = "0.21"
+
+# The phone's services on iOS: Apple's frameworks, through Roadtrip's crate roadtrip-ios
+# (docs/ios.md). Its functions exist on every system (they do nothing outside iOS): built
+# on a computer with `--cfg roadtrip_check_ios`, the app's iOS bridge is checked there.
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies.roadtrip-ios]
+path = "../../crates/roadtrip-ios"
+
+[dev-dependencies]
+# The test « Native group »: two nodes joined by the direct transport on the loopback.
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "time"] }
+tempfile = "3"
+
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ["cfg(roadtrip_check_ios)"] }
+
+[workspace]
+
+[profile.release]
+opt-level = "z"
+lto = true
+codegen-units = 1
+panic = "abort"

@@ -52,6 +52,11 @@ pub struct Settings {
     pub metrology: bool,
     /// The open intercom: when the microphone sends.
     pub intercom: IntercomSettings,
+    /// Where the map of a zone is downloaded from: the URL of a PMTiles v3 archive of the
+    /// world, read by HTTP range requests (docs/map-download.md, M8); `None`: not set.
+    pub map_source: Option<String>,
+    /// The highest zoom downloaded; the map enlarges it beyond (docs/map-download.md § 4).
+    pub map_max_zoom: u8,
 }
 
 /// When the open intercom sends: the level of the voice, and how long it waits after the
@@ -95,6 +100,8 @@ impl Default for Settings {
             call_timeout_s: 30,
             metrology: true,
             intercom: IntercomSettings::default(),
+            map_source: None,
+            map_max_zoom: 14,
         }
     }
 }

@@ -70,7 +70,10 @@ async function listen(lang, grammar, maxMs) {
     });
     const ctx = new AudioContext({ sampleRate: RATE });
     await ctx.audioWorklet.addModule(here("./voice-worklet.js"));
-    const node = new AudioWorkletNode(ctx, "roadtrip-frames");
+    // The recognizer takes any chunk size: frames of 1024 samples (64 ms).
+    const node = new AudioWorkletNode(ctx, "roadtrip-frames", {
+        processorOptions: { frameSamples: 1024 },
+    });
     const rec = new client.KaldiRecognizer(RATE, grammar);
     return new Promise((resolve) => {
         let done = false;

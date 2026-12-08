@@ -23,7 +23,53 @@ use crate::command::Earcon;
 use crate::settings::{IntercomSettings, TalkMode};
 
 /// Duration of one frame of B2's live voice (1024 samples at 16 kHz), in ms.
-pub const FRAME_MS: u32 = 64;
+pub const FRAME_MS: u32 = air::FRAME_SAMPLES * 1000 / air::SAMPLE_RATE;
+
+/// The voice on the air: the format of B2's live voice, the same for every rider (web
+/// page and phones), so that all the riders of a group hear each other. The device's
+/// encoder and decoder take their settings from here.
+pub mod air {
+    /// AAC-LC: the « audio object type » 2 of MPEG-4 audio.
+    pub const AAC_OBJECT_TYPE: u8 = 2;
+    /// The WebCodecs name of AAC-LC.
+    pub const WEB_CODEC: &str = "mp4a.40.2";
+    /// The Android (`MediaCodec`) name of AAC.
+    pub const ANDROID_MIME: &str = "audio/mp4a-latm";
+    pub const SAMPLE_RATE: u32 = 16_000;
+    pub const CHANNELS: u8 = 1;
+    pub const BIT_RATE: u32 = 16_000;
+    /// Samples in one frame (one raw AAC frame, no ADTS header).
+    pub const FRAME_SAMPLES: u32 = 1024;
+
+    /// The index of a sampling rate in the table of MPEG-4 audio.
+    const fn rate_index(rate: u32) -> u8 {
+        match rate {
+            96_000 => 0,
+            88_200 => 1,
+            64_000 => 2,
+            48_000 => 3,
+            44_100 => 4,
+            32_000 => 5,
+            24_000 => 6,
+            22_050 => 7,
+            16_000 => 8,
+            12_000 => 9,
+            11_025 => 10,
+            8_000 => 11,
+            _ => 15,
+        }
+    }
+
+    /// The AudioSpecificConfig that sets up a decoder for these frames (WebCodecs
+    /// `description`, Android `csd-0`): 5 bits of object type, 4 bits of sampling index, 4
+    /// bits of channels, 3 bits at zero.
+    pub const fn audio_specific_config() -> [u8; 2] {
+        let bits: u16 = ((AAC_OBJECT_TYPE as u16) << 11)
+            | ((rate_index(SAMPLE_RATE) as u16) << 7)
+            | ((CHANNELS as u16) << 3);
+        bits.to_be_bytes()
+    }
+}
 
 /// What the device does with the microphone.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -246,6 +292,13 @@ impl Earcon {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn air_format_is_aac_lc_16_khz_mono() {
+        // The AudioSpecificConfig the web page used before these constants: 0x14 0x08.
+        assert_eq!(air::audio_specific_config(), [0x14, 0x08]);
+        assert_eq!(FRAME_MS, 64);
+    }
 
     fn frames(out: &[TalkOut<Vec<u8>>]) -> usize {
         out.iter()

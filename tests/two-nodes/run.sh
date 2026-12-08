@@ -10,6 +10,8 @@
 #
 # Inputs
 #   B2           the `b2` binary to test (built from wvmscs/nodus-retis, release).
+#   B2_SRC       a nodus-retis repository with the commit of the app's B2 libraries
+#                (tools/with-b2.sh): the app's lock file names them.
 #   PLAYWRIGHT_PYTHON  optional: a Python that has Playwright; otherwise one is made in
 #                target/two-nodes/venv.
 #   <screenshots folder>  default: target/two-nodes/shots.
@@ -37,8 +39,7 @@ mkdir -p "$keep" "$shots"
 echo "== Roadtrip app (web, release)"
 cd "$root/apps/roadtrip"
 rustup target add wasm32-unknown-unknown >/dev/null
-id="$(cargo pkgid dioxus)"
-ver="${id##*@}"
+ver="$(awk '/^name = "dioxus"$/ { getline; gsub(/[^0-9.]/, ""); print; exit }' Cargo.lock)"
 if ! dx --version 2>/dev/null | grep -qF "$ver"; then
   if command -v cargo-binstall >/dev/null; then
     cargo binstall -y --force "dioxus-cli@$ver"
@@ -48,7 +49,7 @@ if ! dx --version 2>/dev/null | grep -qF "$ver"; then
 fi
 python3 "$root/tools/vosk-models.py" "$keep/vosk-models"
 rm -rf target/dx
-dx bundle --platform web --release
+"$root/tools/with-b2.sh" dx bundle --platform web --release --locked
 page="$(find "$PWD/target/dx" -type d -path '*release/web/public' | head -n 1)"
 [[ -n "$page" && -s "$page/index.html" ]] || { echo "no web bundle under target/dx" >&2; exit 1; }
 cd "$root"
@@ -82,11 +83,12 @@ has_peer() {
   q "$1" peers | python3 -c 'import json,sys; sys.exit(0 if any(p["nickname"]==sys.argv[1] for p in json.load(sys.stdin)) else 1)' "$2" 2>/dev/null
 }
 
+declare -A web_port
 echo "== nodes rt-a and rt-b (direct transport on the loopback)"
 node a init --nickname rt-a >/dev/null
-node b init --nickname rt-b >/dev/null
 node a run --listen "127.0.0.1:$direct" >"$work/a.log" 2>&1 &
 pids+=($!)
+node b init --nickname rt-b >/dev/null
 sleep 2
 node b run --connect "127.0.0.1:$direct" >"$work/b.log" 2>&1 &
 pids+=($!)
@@ -96,7 +98,6 @@ wait_for 90 has_peer b rt-a || { echo "rt-b does not see rt-a"; tail -n 30 "$wor
 node b --json events >"$work/b-events.jsonl" 2>&1 &
 pids+=($!)
 
-declare -A web_port
 for n in a b; do
   web_port[$n]=$(free_port)
   code_var="code_$n"
@@ -105,7 +106,7 @@ for n in a b; do
   pids+=($!)
 done
 up() { curl -fsS -o /dev/null "http://127.0.0.1:${web_port[$1]}/"; }
-for n in a b; do wait_for 30 up "$n" || { echo "b2 web of rt-$n does not answer"; cat "$work/web-$n.log"; exit 1; }; done
+for n in a b; do wait_for 30 up "$n" || { echo "the page of rt-$n does not answer"; cat "$work/web-$n.log" "$work/$n.log" 2>/dev/null | tail -n 30; exit 1; }; done
 
 echo "== both nodes join $channel (with a password)"
 for n in a b; do
@@ -141,6 +142,7 @@ else
   tail -n 20 "$work/b-events.jsonl" || true
   status=1
 fi
+
 echo "screenshots in $shots"
 
 if [[ $status != 0 ]]; then

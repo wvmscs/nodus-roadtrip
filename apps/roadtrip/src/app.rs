@@ -143,7 +143,7 @@ impl Voice {
         let grammar = command::grammar(lang, &[], &members);
         spawn(async move {
             // The sound of « listening » first: it is not heard as the command.
-            gloo_timers::future::TimeoutFuture::new(200).await;
+            device::sleep_ms(200).await;
             let heard = device::commands::listen(lang, &grammar, 5_000).await;
             listening.set(false);
             match heard {
@@ -401,7 +401,7 @@ async fn receive(
     // The clock of the private exchange: a call that nobody takes ends.
     let clock = async move {
         loop {
-            gloo_timers::future::TimeoutFuture::new(1_000).await;
+            device::sleep_ms(1_000).await;
             voice.exchange(lang, link, |x| x.tick(lang, device::now_ms()));
         }
     };
@@ -519,7 +519,7 @@ async fn run(source: Source, mut trip: Signal<Trip>, mut now: Signal<u64>, link:
                 }
                 now.set(t);
                 // The clock of the simulation: one step per second.
-                gloo_timers::future::TimeoutFuture::new(1_000).await;
+                device::sleep_ms(1_000).await;
             }
         }
     }
@@ -550,7 +550,8 @@ pub fn App() -> Element {
     let mut tasks = use_signal(Vec::<Task>::new);
     let now = use_signal(device::now_ms);
     let error = use_signal(|| None::<String>);
-    // The node of `b2 web` that serves the page: `None` while asking it.
+    // The node: `b2 web`'s, which serves the page, or the app's own; `None` while asking
+    // it (the app's own node is starting).
     let mut node = use_signal(|| None::<Node>);
     let mut groups = use_signal(Vec::<group::Group>::new);
     let mut chosen = use_signal(|| None::<String>);
@@ -575,7 +576,19 @@ pub fn App() -> Element {
 
     let ask_node = move || {
         spawn(async move {
-            let n = group::node().await;
+            let mut n = group::node().await;
+            // Opened by an app with the code in the address: no code to type.
+            if matches!(n, Node::Locked) {
+                if let Some(code) = device::code_in_address() {
+                    match group::login(&code).await {
+                        Ok(()) => n = group::node().await,
+                        Err(e) => {
+                            let mut error = link.error;
+                            error.set(Some(e));
+                        }
+                    }
+                }
+            }
             if matches!(n, Node::Ready(_)) {
                 match group::groups().await {
                     Ok(list) => groups.set(list),
@@ -656,10 +669,19 @@ pub fn App() -> Element {
     };
 
     let mut code = use_signal(String::new);
+    let mut join_name = use_signal(String::new);
+    let mut join_password = use_signal(String::new);
     let node_part = match node() {
-        None => rsx! {},
+        // The web page asks `b2 web` at once; the app waits for its own node (A7).
+        None if cfg!(target_arch = "wasm32") => rsx! {},
+        None => rsx! {
+            p { class: "note", "{t.node_waiting}" }
+        },
         Some(Node::Absent) => rsx! {
             p { class: "note", "{t.no_node}" }
+        },
+        Some(Node::Failed(cause)) => rsx! {
+            p { class: "note", "{t.node_failed} {cause}" }
         },
         Some(Node::Locked) => rsx! {
             form {
@@ -695,12 +717,55 @@ pub fn App() -> Element {
                     },
                     option { value: "", "{t.no_group}" }
                     for (id, name) in groups() {
-                        option { key: "{id}", value: "{id}", "{name}" }
+                        option {
+                            key: "{id}",
+                            value: "{id}",
+                            selected: chosen().as_deref() == Some(id.as_str()),
+                            "{name}"
+                        }
                     }
                 }
             }
             if groups().is_empty() {
                 p { class: "note", "{t.join_first}" }
+            }
+            form {
+                class: "row",
+                onsubmit: move |e| {
+                    e.prevent_default();
+                    spawn(async move {
+                        let name = join_name.peek().trim().to_string();
+                        if name.is_empty() {
+                            return;
+                        }
+                        let password = join_password.peek().clone();
+                        let mut error = link.error;
+                        if let Err(e) = group::join(&name, &password).await {
+                            error.set(Some(e));
+                            return;
+                        }
+                        match group::groups().await {
+                            Ok(list) => {
+                                groups.set(list);
+                                chosen.set(Some(group::channel_name(&name)));
+                                join_password.set(String::new());
+                            }
+                            Err(e) => error.set(Some(e)),
+                        }
+                    });
+                },
+                input {
+                    placeholder: "{t.group_name}",
+                    value: "{join_name}",
+                    oninput: move |e| join_name.set(e.value()),
+                }
+                input {
+                    r#type: "password",
+                    placeholder: "{t.group_password}",
+                    value: "{join_password}",
+                    oninput: move |e| join_password.set(e.value()),
+                }
+                button { r#type: "submit", "{t.join}" }
             }
         },
     };
@@ -1067,9 +1132,6 @@ fn Stopped(
 /// The offline map of the region, with the rider, the group and the meeting point.
 #[component]
 fn MapPanel(lang: Lang, trip: Signal<Trip>) -> Element {
-    let t = texts(lang);
-    let mut region = use_signal(|| None::<String>);
-    let mut failure = use_signal(|| None::<String>);
     use_drop(map::close);
     use_effect(move || {
         let tr = trip.read();
@@ -1088,18 +1150,24 @@ fn MapPanel(lang: Lang, trip: Signal<Trip>) -> Element {
             meeting: tr.meeting_point().map(|m| place(&m.name, m.point)),
         });
     });
-    let mut opened = move |result: Result<Option<String>, String>| match result {
-        Ok(name) => {
-            failure.set(None);
-            if name.is_some() {
-                region.set(name);
+    // The web page: the rider chooses a region file; the phone app downloads the zone
+    // of the ride (docs/map-download.md).
+    #[cfg(target_arch = "wasm32")]
+    let chooser = {
+        let t = texts(lang);
+        let mut region = use_signal(|| None::<String>);
+        let mut failure = use_signal(|| None::<String>);
+        let mut opened = move |result: Result<Option<String>, String>| match result {
+            Ok(name) => {
+                failure.set(None);
+                if name.is_some() {
+                    region.set(name);
+                }
             }
-        }
-        Err(e) => failure.set(Some(e)),
-    };
-    let label = region().unwrap_or_else(|| t.region_none.to_string());
-    rsx! {
-        section { class: "map-panel",
+            Err(e) => failure.set(Some(e)),
+        };
+        let label = region().unwrap_or_else(|| t.region_none.to_string());
+        rsx! {
             div { class: "map-bar",
                 span { "{t.region} : {label}" }
                 input {
@@ -1125,6 +1193,14 @@ fn MapPanel(lang: Lang, trip: Signal<Trip>) -> Element {
                 },
             }
         }
+    };
+    #[cfg(not(target_arch = "wasm32"))]
+    let chooser = rsx! {
+            crate::map_download::MapDownload { lang, trip }
+        div { id: "map", class: "map" }
+    };
+    rsx! {
+        section { class: "map-panel", {chooser} }
     }
 }
 
