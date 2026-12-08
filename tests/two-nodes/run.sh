@@ -10,10 +10,8 @@
 #
 # Inputs
 #   B2           the `b2` binary to test (built from wvmscs/nodus-retis, release).
-#   ROADTRIP_NODE  optional: the node that Roadtrip carries on phones, built for this
-#                computer (apps/roadtrip-android/node, program roadtrip-node). rt-a is
-#                then this node, as on a phone (it serves the page itself), and rt-b a
-#                `b2` node with `b2 web`.
+#   B2_SRC       a nodus-retis repository with the commit of the app's B2 libraries
+#                (tools/with-b2.sh): the app's lock file names them.
 #   PLAYWRIGHT_PYTHON  optional: a Python that has Playwright; otherwise one is made in
 #                target/two-nodes/venv.
 #   <screenshots folder>  default: target/two-nodes/shots.
@@ -41,8 +39,7 @@ mkdir -p "$keep" "$shots"
 echo "== Roadtrip app (web, release)"
 cd "$root/apps/roadtrip"
 rustup target add wasm32-unknown-unknown >/dev/null
-id="$(cargo pkgid dioxus)"
-ver="${id##*@}"
+ver="$(awk '/^name = "dioxus"$/ { getline; gsub(/[^0-9.]/, ""); print; exit }' Cargo.lock)"
 if ! dx --version 2>/dev/null | grep -qF "$ver"; then
   if command -v cargo-binstall >/dev/null; then
     cargo binstall -y --force "dioxus-cli@$ver"
@@ -52,7 +49,7 @@ if ! dx --version 2>/dev/null | grep -qF "$ver"; then
 fi
 python3 "$root/tools/vosk-models.py" "$keep/vosk-models"
 rm -rf target/dx
-dx bundle --platform web --release
+"$root/tools/with-b2.sh" dx bundle --platform web --release --locked
 page="$(find "$PWD/target/dx" -type d -path '*release/web/public' | head -n 1)"
 [[ -n "$page" && -s "$page/index.html" ]] || { echo "no web bundle under target/dx" >&2; exit 1; }
 cd "$root"
@@ -88,25 +85,9 @@ has_peer() {
 
 declare -A web_port
 echo "== nodes rt-a and rt-b (direct transport on the loopback)"
-if [[ -n "${ROADTRIP_NODE:-}" ]]; then
-  # rt-a is Roadtrip's own node, as on a phone: it serves the page at a port and with a
-  # code of its own, which it writes out.
-  "$ROADTRIP_NODE" --data "$work/a" --page "$page" --nickname rt-a \
-    --listen "127.0.0.1:$direct" --no-internet >"$work/a.log" 2>&1 &
-  rt_a_pid=$!
-  pids+=($!)
-  started() { grep -q '^code ' "$work/a.log"; }
-  wait_for 60 started || { echo "roadtrip-node does not start"; cat "$work/a.log"; exit 1; }
-  url_a="$(sed -n 's/^url //p' "$work/a.log")"
-  code_a="$(sed -n 's/^code //p' "$work/a.log")"
-  web_port[a]="${url_a##*:}"
-  web_port[a]="${web_port[a]%/}"
-  echo "rt-a: roadtrip-node, page on port ${web_port[a]}"
-else
-  node a init --nickname rt-a >/dev/null
-  node a run --listen "127.0.0.1:$direct" >"$work/a.log" 2>&1 &
-  pids+=($!)
-fi
+node a init --nickname rt-a >/dev/null
+node a run --listen "127.0.0.1:$direct" >"$work/a.log" 2>&1 &
+pids+=($!)
 node b init --nickname rt-b >/dev/null
 sleep 2
 node b run --connect "127.0.0.1:$direct" >"$work/b.log" 2>&1 &
@@ -117,9 +98,7 @@ wait_for 90 has_peer b rt-a || { echo "rt-b does not see rt-a"; tail -n 30 "$wor
 node b --json events >"$work/b-events.jsonl" 2>&1 &
 pids+=($!)
 
-webs=(a b)
-[[ -n "${ROADTRIP_NODE:-}" ]] && webs=(b)
-for n in "${webs[@]}"; do
+for n in a b; do
   web_port[$n]=$(free_port)
   code_var="code_$n"
   B2_WEB_CODE="${!code_var}" node "$n" web --http --listen "127.0.0.1:${web_port[$n]}" \
@@ -164,27 +143,6 @@ else
   status=1
 fi
 
-if [[ -n "${ROADTRIP_NODE:-}" ]]; then
-  # The update of the app on a phone: a new program on the same folder (A-update of
-  # docs/android.md). The node keeps its identity and its groups.
-  field() { python3 -c 'import json,sys; print(json.load(sys.stdin)[sys.argv[1]])' "$1"; }
-  before="$(q a status | field fingerprint)"
-  kill "$rt_a_pid"
-  wait "$rt_a_pid" 2>/dev/null || true
-  "$ROADTRIP_NODE" --data "$work/a" --page "$page" --nickname other \
-    --listen "127.0.0.1:$direct" --no-internet >"$work/a2.log" 2>&1 &
-  pids+=($!)
-  started2() { grep -q '^code ' "$work/a2.log"; }
-  after=""
-  if wait_for 60 started2; then after="$(q a status | field fingerprint || true)"; fi
-  if [[ -n "$before" && "$after" == "$before" ]] && q a channels | grep -qF "$channel"; then
-    echo "RT-13 PASSED  rt-a started again on its folder: same identity, still in $channel"
-  else
-    echo "RT-13 FAILED  rt-a started again: identity « $before » then « $after », or $channel lost"
-    tail -n 15 "$work/a2.log" || true
-    status=1
-  fi
-fi
 echo "screenshots in $shots"
 
 if [[ $status != 0 ]]; then

@@ -1,11 +1,7 @@
 // SPDX-FileCopyrightText: 2026 William VITAL, FR (wvmscs)
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The link to the B2 group, in the browser: the page is served by `b2 web` of the user's
-//! B2 node (`b2 web --page <the built app>`), and uses its HTTP API. Roadtrip gives its
-//! data to a group as the data of the app `org.nodusretis.roadtrip`, and receives the data
-//! of the other members in the node's live events. The group voice is B2's live voice in
-//! the group, and the texts are the group's messages. B2 encrypts all of it for the
-//! members of the group; it does not read Roadtrip's data.
+//! B2 node (`b2 web --page <the built app>`), and uses its HTTP API.
 
 use base64::Engine;
 use futures_channel::mpsc::UnboundedSender;
@@ -15,6 +11,8 @@ use gloo_net::http::Request;
 use roadtrip_core::APP_ID;
 use serde::{Deserialize, Serialize};
 
+use super::{incoming, Group, Incoming, Me, Node, To};
+
 /// The paths of the API of `b2 web`, relative to the page.
 const ME: &str = "api/me";
 const LOGIN: &str = "api/login";
@@ -23,40 +21,11 @@ const ACTION: &str = "api/action";
 const EVENTS: &str = "api/events";
 const LIVE: &str = "api/live";
 
-/// What the node of `b2 web` says of the user.
-#[derive(Clone, Debug, PartialEq, Deserialize)]
-pub struct Me {
-    pub nickname: String,
-    /// The identifier that the node gives as the author of the data sent from it.
-    pub peer_id: String,
-}
-
-/// The state of the link to the node.
-#[derive(Clone, Debug, PartialEq)]
-pub enum Node {
-    /// The page is not served by `b2 web`: no group (the demo works).
-    Absent,
-    /// `b2 web` asks for its access code.
-    Locked,
-    Ready(Me),
-}
-
-#[derive(Deserialize)]
-struct Conversation {
-    #[serde(rename = "type")]
-    kind: String,
-    id: String,
-}
-
 #[derive(Deserialize)]
 struct Channel {
-    conversation: Conversation,
+    conversation: super::Conversation,
     name: String,
 }
-
-/// A group of the node that can carry the data of an app (a channel, not a private
-/// conversation): (identifier, name shown).
-pub type Group = (String, String);
 
 /// Asks the node who the user is.
 pub async fn node() -> Node {
@@ -116,6 +85,26 @@ struct AppData<'a> {
 }
 
 /// Gives data of Roadtrip to the group.
+/// Joins the group `name` (a channel, created when nobody has it yet) with its password.
+pub async fn join(name: &str, password: &str) -> Result<(), String> {
+    let body = serde_json::json!({
+        "action": "join",
+        "channel": super::channel_name(name),
+        "password": (!password.is_empty()).then_some(password),
+    });
+    let r = Request::post(ACTION)
+        .json(&body)
+        .map_err(|e| e.to_string())?
+        .send()
+        .await
+        .map_err(|e| e.to_string())?;
+    if r.ok() {
+        Ok(())
+    } else {
+        Err(format!("HTTP {}", r.status()))
+    }
+}
+
 pub async fn send(group: &str, data: &[u8]) -> Result<(), String> {
     let body = AppData {
         action: "app_data",
@@ -170,15 +159,6 @@ enum LiveSend<'a> {
     Close { burst: &'a str, cancel: bool },
 }
 
-/// Where a voice message goes.
-#[derive(Clone, Copy, Debug)]
-pub enum To<'a> {
-    /// The group (a channel of the node).
-    Group(&'a str),
-    /// One member, privately (its peer).
-    Private(&'a str),
-}
-
 /// Opens a voice message (B2's live voice: encrypted for the members of the group, or
 /// end-to-end for one member); returns its identifier.
 pub async fn voice_open(to: To<'_>) -> Result<String, String> {
@@ -218,63 +198,6 @@ pub async fn voice_close(burst: &str) -> Result<(), String> {
     .map(drop)
 }
 
-/// What the group gives to the app, from the live events of the node.
-pub enum Incoming {
-    /// Data of Roadtrip from a member.
-    Data(Received),
-    /// A part of a voice message of a member, to the group or to this rider only
-    /// (`private`): `phase` is `started`, `frames`, `ended` or `canceled`; the frames are
-    /// AAC in base64.
-    Voice {
-        author: String,
-        private: bool,
-        burst: String,
-        phase: String,
-        frames: Vec<String>,
-    },
-    /// A text of a member.
-    Text { author: String, text: String },
-}
-
-/// Data of Roadtrip received from a member of the group.
-pub struct Received {
-    pub peer: String,
-    pub name: String,
-    pub data: Vec<u8>,
-    pub verified: bool,
-}
-
-#[derive(Deserialize)]
-struct Event {
-    event: String,
-    #[serde(default)]
-    conversation: Option<Conversation>,
-    #[serde(default)]
-    author: String,
-    #[serde(default)]
-    author_nick: String,
-    #[serde(default)]
-    app: String,
-    #[serde(default)]
-    data: String,
-    #[serde(default)]
-    verified: bool,
-    #[serde(default)]
-    burst: String,
-    #[serde(default)]
-    phase: String,
-    #[serde(default)]
-    frames: Vec<String>,
-    #[serde(default)]
-    text: String,
-    #[serde(default)]
-    outgoing: bool,
-    #[serde(default)]
-    hidden: bool,
-    #[serde(default)]
-    retracted: bool,
-}
-
 /// Follows the live events of the node and gives what the other members send in `group`
 /// (Roadtrip's data, voice, texts), until the stream ends or `tx` is closed.
 pub async fn listen(
@@ -288,42 +211,8 @@ pub async fn listen(
         let Some(text) = message.data().as_string() else {
             continue;
         };
-        let Ok(e) = serde_json::from_str::<Event>(&text) else {
+        let Some(incoming) = incoming(&text, &group, &me) else {
             continue;
-        };
-        let in_group = e.conversation.as_ref().is_some_and(|c| c.id == group);
-        let private = e.conversation.as_ref().is_some_and(|c| c.kind == "private");
-        // A private voice is the only thing taken outside the group: the private exchange.
-        let wanted = in_group || (private && e.event == "live_voice");
-        if !wanted || e.author == me {
-            continue;
-        }
-        let incoming = match e.event.as_str() {
-            "app_data" if e.app == APP_ID => {
-                let Ok(data) = base64::engine::general_purpose::STANDARD.decode(&e.data) else {
-                    continue;
-                };
-                Incoming::Data(Received {
-                    peer: e.author,
-                    name: e.author_nick,
-                    data,
-                    verified: e.verified,
-                })
-            }
-            "live_voice" => Incoming::Voice {
-                author: e.author,
-                private,
-                burst: e.burst,
-                phase: e.phase,
-                frames: e.frames,
-            },
-            "message" if !e.outgoing && !e.hidden && !e.retracted && !e.text.is_empty() => {
-                Incoming::Text {
-                    author: e.author_nick,
-                    text: e.text,
-                }
-            }
-            _ => continue,
         };
         if tx.unbounded_send(incoming).is_err() {
             break;

@@ -1,9 +1,15 @@
 # SPDX-FileCopyrightText: 2026 William VITAL, FR (wvmscs)
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
-# dioxus-cli settings. index.html loads the map scripts of public/ (copied as they are).
+# dioxus-cli settings. The web page: index.html loads the map scripts of public/ (copied as
+# they are). The Android app (feature `mobile`): its activity with the phone's services and
+# its manifest (android/), the Vosk library, the Android versions (docs/android.md).
 [application]
 name = "roadtrip"
+android_main_activity = "android/MainActivity.kt"
+android_manifest = "android/AndroidManifest.xml"
+# The NDK's API level for the Rust code: the app's minimum Android version.
+android_min_sdk_version = 26
 
 [web.app]
 title = "NodusRetis Roadtrip"
@@ -11,3 +17,15 @@ title = "NodusRetis Roadtrip"
 [bundle]
 identifier = "org.nodusretis.roadtrip"
 publisher = "wvmscs"
+
+[android]
+min_sdk = 26
+target_sdk = 34
+compile_sdk = 34
+# Vosk for Android and the JNA it uses (Apache-2.0), at fixed versions.
+gradle_dependencies = [
+    "net.java.dev.jna:jna:5.18.1@aar",
+    "com.alphacephei:vosk-android:0.3.75@aar",
+]
+# Keeps what Android's services and Vosk reach by name (JNI, JNA).
+proguard_rules = ["android/proguard-rules.pro"]

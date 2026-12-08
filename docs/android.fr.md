@@ -28,9 +28,7 @@ nodus-retis) : une seule application Dioxus, `apps/roadtrip`, avec deux moteurs.
 
 Le code Kotlin est propre à Roadtrip, dans `apps/roadtrip/android/` (donné à dx par
 `Dioxus.toml`, comme l'application NodusRetis). Il suit les choix de l'application
-NodusRetis (`B2System`, `B2Live`) sans copier son code. La coquille Kotlin
-`apps/roadtrip-android` et le programme `roadtrip-node` disparaissent : dx construit toute
-l'APK.
+NodusRetis (`B2System`, `B2Live`) sans copier son code. dx construit toute l'APK.
 
 ### Les modèles des commandes vocales
 
@@ -90,7 +88,7 @@ Chaque exigence a un contrôle.
 | --- | --- | --- | --- |
 | Bibliothèques B2 (`b2-app-node`, `b2-app-core`) | commit nodus-retis `3ab31c52` | `apps/roadtrip/Cargo.toml` (git, `rev`) | Les mêmes fonctions que l'application NodusRetis (`own_node`, trait `Network`) |
 | Dépendances Rust | celles du verrou | `apps/roadtrip/Cargo.lock` (`--locked`) | |
-| dioxus, dioxus-cli | 0.7.10 (le verrou) ; dx 0.7.10 | `apps/roadtrip/Cargo.lock`, `tools/android-build.sh` (installe dx de la version du verrou) | https://dioxuslabs.com/learn/0.7/ |
+| dioxus, dioxus-cli | 0.7.10 (le verrou) ; dx 0.7.10 | `apps/roadtrip/Cargo.lock`, `tools/android-build.sh` (vérifie dx de la version du verrou) | https://dioxuslabs.com/learn/0.7/ |
 | Projet Android de dx (plugin Gradle Android, Kotlin, Gradle) | 8.7.0, 2.0.20, 9.1.0 | fait par dioxus-cli 0.7.10 | https://developer.android.com/build/releases/past-releases/agp-8-7-0-release-notes : Gradle 8.9 ou plus, JDK 17, niveau d'API 35 au plus |
 | NDK Android | 27.2.12479018 (r27c) | `tools/android-build.sh` | https://developer.android.com/ndk/downloads/revision_history |
 | Vosk pour Android | `com.alphacephei:vosk-android` 0.3.75, avec JNA 5.18.1 (Apache-2.0) | dépendance Gradle de `android/` | https://alphacephei.com/vosk/android ; ses `.so` sont alignées sur 16 Ko (A12) |
@@ -123,7 +121,9 @@ Les fonctions d'Android utilisées, et la page qui justifie chacune :
    commit de `apps/roadtrip/Cargo.toml` (`B2_SRC`), et une clé de signature
    (`ROADTRIP_KEYSTORE`, `ROADTRIP_KEYSTORE_PASS`, `ROADTRIP_KEY_ALIAS`).
 2. `tools/android-build.sh <dossier>` donne `<dossier>/roadtrip.apk`, nommée
-   « 0.1.0 <commit> (built <date>) », après les vérifications de A12.
+   « 0.1.0 <commit> (built <date>) », après les vérifications de A12. Il lance dx par
+   `tools/with-b2.sh`, qui donne à la construction les bibliothèques B2 de `B2_SRC`.
+3. `tools/with-b2.sh cargo test --locked` est la vérification « Groupe natif ».
 
 ### Installation
 

@@ -28,8 +28,7 @@ app, `apps/roadtrip`, with two engines.
 
 The Kotlin code is Roadtrip's own, in `apps/roadtrip/android/` (given to dx by
 `Dioxus.toml`, as the NodusRetis app does). It follows the NodusRetis app's choices
-(`B2System`, `B2Live`) without copying its code. The Kotlin shell `apps/roadtrip-android`
-and the program `roadtrip-node` go away: dx builds the whole APK.
+(`B2System`, `B2Live`) without copying its code. dx builds the whole APK.
 
 ### The voice commands' models
 
@@ -88,7 +87,7 @@ Each requirement has a check.
 | --- | --- | --- | --- |
 | B2 libraries (`b2-app-node`, `b2-app-core`) | nodus-retis commit `3ab31c52` | `apps/roadtrip/Cargo.toml` (git, `rev`) | The same functions as the NodusRetis app (`own_node`, trait `Network`) |
 | Rust dependencies | as locked | `apps/roadtrip/Cargo.lock` (`--locked`) | |
-| dioxus, dioxus-cli | 0.7.10 (the lock file); dx 0.7.10 | `apps/roadtrip/Cargo.lock`, `tools/android-build.sh` (installs dx of the lock file's version) | https://dioxuslabs.com/learn/0.7/ |
+| dioxus, dioxus-cli | 0.7.10 (the lock file); dx 0.7.10 | `apps/roadtrip/Cargo.lock`, `tools/android-build.sh` (checks dx of the lock file's version) | https://dioxuslabs.com/learn/0.7/ |
 | Android project of dx (Android Gradle plugin, Kotlin, Gradle) | 8.7.0, 2.0.20, 9.1.0 | made by dioxus-cli 0.7.10 | https://developer.android.com/build/releases/past-releases/agp-8-7-0-release-notes : Gradle 8.9 or later, JDK 17, API level 35 at most |
 | Android NDK | 27.2.12479018 (r27c) | `tools/android-build.sh` | https://developer.android.com/ndk/downloads/revision_history |
 | Vosk for Android | `com.alphacephei:vosk-android` 0.3.75, with JNA 5.18.1 (Apache-2.0) | `android/` Gradle dependency | https://alphacephei.com/vosk/android ; its `.so` files are aligned on 16 KB (A12) |
@@ -121,7 +120,9 @@ The Android functions used, and the page that justifies each:
    that has the commit of `apps/roadtrip/Cargo.toml` (`B2_SRC`), and a signing key
    (`ROADTRIP_KEYSTORE`, `ROADTRIP_KEYSTORE_PASS`, `ROADTRIP_KEY_ALIAS`).
 2. `tools/android-build.sh <folder>` gives `<folder>/roadtrip.apk`, named
-   « 0.1.0 <commit> (built <date>) », after the checks of A12.
+   « 0.1.0 <commit> (built <date>) », after the checks of A12. It runs dx through
+   `tools/with-b2.sh`, which gives the B2 libraries of `B2_SRC` to the build.
+3. `tools/with-b2.sh cargo test --locked` is the check « Native group ».
 
 ### Install
 

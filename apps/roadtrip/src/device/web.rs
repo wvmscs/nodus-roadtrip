@@ -1,8 +1,9 @@
 // SPDX-FileCopyrightText: 2026 William VITAL, FR (wvmscs)
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The services of the device, in the browser: the clock, the language, the GPS, the
-//! voice that reads the guidance, the storage of the settings, and the map (MapLibre with
-//! a region file, public/map.js).
+//! voice that reads the guidance, the storage of the settings, the map (MapLibre with a
+//! region file, public/map.js), the sound (public/voice.js) and the voice commands
+//! (public/commands.js).
 
 use futures_channel::mpsc::UnboundedSender;
 use roadtrip_core::geo::Point;
@@ -14,6 +15,11 @@ use wasm_bindgen::JsCast;
 /// The time, in ms since 1970.
 pub fn now_ms() -> u64 {
     js_sys::Date::now() as u64
+}
+
+/// Waits `ms` milliseconds.
+pub async fn sleep_ms(ms: u32) {
+    gloo_timers::future::TimeoutFuture::new(ms).await;
 }
 
 /// The language of the browser: French when it starts with « fr », otherwise English.
@@ -44,9 +50,8 @@ pub fn speak(text: &str, lang: Lang) {
     synth.speak(&utterance);
 }
 
-/// The access code given in the page's address (`#code=…`), by an app that opens the page
-/// for its user (Roadtrip on Android, served by the NodusRetis app). Taken once: the
-/// address no longer shows it.
+/// The access code given in the page's address (`#code=…`), by a program that opens the
+/// page for its user. Taken once: the address no longer shows it.
 pub fn code_in_address() -> Option<String> {
     let window = web_sys::window()?;
     let hash = window.location().hash().ok()?;
@@ -108,7 +113,13 @@ impl Gps {
         });
         let err =
             Closure::<dyn FnMut(web_sys::PositionError)>::new(move |e: web_sys::PositionError| {
-                let _ = tx.unbounded_send(GpsEvent::Error(e.message()));
+                // A refusal is said in one line, with what does not work (A14).
+                let why = if e.code() == web_sys::PositionError::PERMISSION_DENIED {
+                    crate::texts::texts(lang()).location_refused.to_string()
+                } else {
+                    e.message()
+                };
+                let _ = tx.unbounded_send(GpsEvent::Error(why));
             });
         let options = web_sys::PositionOptions::new();
         options.set_enable_high_accuracy(true);
@@ -186,21 +197,7 @@ pub mod map {
         name(js_restore(container)).await
     }
 
-    /// One place on the map.
-    #[derive(serde::Serialize)]
-    pub struct Place {
-        pub name: String,
-        pub lat: f64,
-        pub lon: f64,
-    }
-
-    /// What the map shows: the rider, the members of the group, the meeting point.
-    #[derive(serde::Serialize)]
-    pub struct View {
-        pub me: Option<Place>,
-        pub members: Vec<Place>,
-        pub meeting: Option<Place>,
-    }
+    pub use crate::device::view::{Place, View};
 
     pub fn show(view: &View) {
         if let Ok(json) = serde_json::to_string(view) {
@@ -222,6 +219,8 @@ pub mod voice {
     extern "C" {
         #[wasm_bindgen(js_namespace = roadtripVoice, js_name = supported, catch)]
         fn js_supported() -> Result<bool, JsValue>;
+        #[wasm_bindgen(js_namespace = roadtripVoice, js_name = configure, catch)]
+        fn js_configure(json: &str) -> Result<(), JsValue>;
         #[wasm_bindgen(js_namespace = roadtripVoice, js_name = prepare, catch)]
         fn js_prepare() -> Result<js_sys::Promise, JsValue>;
         #[wasm_bindgen(js_namespace = roadtripVoice, js_name = open, catch)]
@@ -249,7 +248,7 @@ pub mod voice {
 
     /// The browser can send the voice: WebCodecs with AAC, and the microphone.
     pub fn supported() -> bool {
-        js_supported().unwrap_or(false)
+        js_configure(&crate::device::air_json()).is_ok() && js_supported().unwrap_or(false)
     }
 
     /// Asks for the microphone once, at the start of the trip; returns its name (a
@@ -258,8 +257,21 @@ pub mod voice {
         let promise = js_prepare().map_err(map::message)?;
         let label = wasm_bindgen_futures::JsFuture::from(promise)
             .await
-            .map_err(map::message)?;
+            .map_err(refused)?;
         Ok(label.as_string().unwrap_or_default())
+    }
+
+    /// A refusal of the microphone, said in one line (A14); another error as it is.
+    fn refused(e: JsValue) -> String {
+        let name = e
+            .dyn_ref::<js_sys::Error>()
+            .map(|e| String::from(e.name()))
+            .unwrap_or_default();
+        if name == "NotAllowedError" {
+            crate::texts::texts(lang()).microphone_refused.to_string()
+        } else {
+            map::message(e)
+        }
     }
 
     /// One frame of the microphone: its level (dB) and the AAC frame in base64. The level

@@ -101,7 +101,8 @@
         if (!protocol) {
             // The worker comes from the page's origin: no blob: URL, which a strict
             // Content-Security-Policy (b2 web's) refuses.
-            maplibregl.setWorkerUrl(new URL("./maplibre-gl-csp-worker.js", document.baseURI).href);
+            maplibregl.setWorkerUrl(window.roadtripWorkerUrl ||
+                new URL("./maplibre-gl-csp-worker.js", document.baseURI).href);
             protocol = new pmtiles.Protocol();
             maplibregl.addProtocol("pmtiles", protocol.tile);
         }

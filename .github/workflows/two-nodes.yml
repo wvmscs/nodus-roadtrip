@@ -7,14 +7,16 @@
 # must not run code from forks.
 #
 # Needs a self-hosted Linux runner with the label `roadtrip`, with Rust (rustup, in
-# ~/.cargo/bin), Python 3 and curl,
-# and the variable B2 in its environment (the runner's .env file): the path of the `b2`
-# binary to test, kept up to date on that machine. Nothing of B2 is built here, except,
-# with the input `phone_node`, Roadtrip's own node of the phones (tools/node-cargo.sh,
-# with B2_SRC from the same .env file when it is set), which then plays rt-a.
+# ~/.cargo/bin), Python 3 and curl, and in its environment (the runner's .env file): B2,
+# the path of the `b2` binary to test, kept up to date on that machine, and B2_SRC, a
+# nodus-retis repository that has the commit of the app's B2 libraries (or the input
+# `b2_src`). The `b2` binary is not built here.
 #
-# With the input `apk`, it also builds the Android APK (needs, in the same .env file,
-# ANDROID_HOME, JAVA_HOME and the signing key, see the workflow Android).
+# Steps: the test « Native group » (cargo test of the app: two nodes in one process,
+# through the code of the Android app), the test between two `b2` nodes and the web page,
+# and, with the input `apk`, the Android APK (tools/android-build.sh; needs, in the same
+# .env file, ANDROID_HOME, JAVA_HOME and the signing key ROADTRIP_KEYSTORE,
+# ROADTRIP_KEYSTORE_PASS, ROADTRIP_KEY_ALIAS), kept as the run's artifact « android ».
 #
 # The last step trims the app's build folders: outputs not used for 2 days, then the
 # oldest ones until each folder is below 30 GB (cargo-sweep).
@@ -23,10 +25,6 @@ name: Two nodes
 on:
   workflow_dispatch:
     inputs:
-      phone_node:
-        description: "rt-a is Roadtrip's own node of the phones (roadtrip-node)"
-        type: boolean
-        default: false
       apk:
         description: "also build the Android APK (tools/android-build.sh), kept as the artifact « android »"
         type: boolean
@@ -61,17 +59,12 @@ jobs:
         run: echo "B2_SRC=$B2_SRC_INPUT" >> "$GITHUB_ENV"
       - name: Rust of the user
         run: echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
-      - name: Roadtrip's node of the phones, for this computer
-        if: inputs.phone_node
-        run: |
-          tools/node-cargo.sh build --release --bin roadtrip-node
-          echo "ROADTRIP_NODE=$GITHUB_WORKSPACE/apps/roadtrip-android/node/target/release/roadtrip-node" >> "$GITHUB_ENV"
+      - name: Native group
+        run: tools/with-b2.sh cargo test --locked
       - name: Test between two nodes
         run: tests/two-nodes/run.sh "$RUNNER_TEMP/shots"
       - name: Android APK
         if: inputs.apk
-        env:
-          ROADTRIP_WEB_DEBUG: "1"
         run: |
           echo "$JAVA_HOME/bin" >> "$GITHUB_PATH"
           PATH="$JAVA_HOME/bin:$PATH" tools/android-build.sh "$RUNNER_TEMP/apk"
@@ -80,7 +73,9 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: android
-          path: ${{ runner.temp }}/apk/roadtrip.apk
+          path: |
+            ${{ runner.temp }}/apk/roadtrip.apk
+            ${{ runner.temp }}/apk/roadtrip.apk.label
           if-no-files-found: error
       - name: Screenshots
         if: always()
@@ -93,7 +88,7 @@ jobs:
         if: always()
         run: |
           command -v cargo-sweep >/dev/null || cargo install --locked cargo-sweep
-          for p in "$GITHUB_WORKSPACE" "$GITHUB_WORKSPACE/apps/roadtrip" "$GITHUB_WORKSPACE/apps/roadtrip-android/node"; do
+          for p in "$GITHUB_WORKSPACE" "$GITHUB_WORKSPACE/apps/roadtrip"; do
             [[ -d "$p/target" ]] || continue
             cargo sweep --time 2 "$p" | tail -n 1
             cargo sweep --maxsize 30GB "$p" | tail -n 1

@@ -2,75 +2,115 @@
 # SPDX-FileCopyrightText: 2026 William VITAL, FR (wvmscs)
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
-# Builds Roadtrip for Android: the page (apps/roadtrip, dx bundle) into the app's assets
-# (b2-page), Roadtrip's B2 node (apps/roadtrip-android/node) for the phones (arm64-v8a) and
-# the emulators (x86_64), then the APK, signed.
+# Builds Roadtrip for Android (docs/android.md): the app apps/roadtrip with the feature
+# `mobile` (the native screen and the app's own B2 node), for the phones (arm64-v8a) and
+# the emulators (x86_64), the Vosk models in its assets, then one APK, signed.
 #
 #   tools/android-build.sh <output folder>
 #
-# Needs: ANDROID_HOME (SDK with build-tools and the NDK 27.2.12479018), a JDK 17, dx (the version of the
-# lock file), rustup, and the signing key in the environment: ROADTRIP_KEYSTORE (path),
-# ROADTRIP_KEYSTORE_PASS, ROADTRIP_KEY_ALIAS.
-# The node uses the B2 libraries of nodus-retis: see tools/node-cargo.sh (B2_SRC).
+# Needs: ANDROID_HOME (SDK with build-tools and the NDK 27.2.12479018), a JDK 17
+# (JAVA_HOME), rustup, dx of the version of the lock file, B2_SRC (see tools/with-b2.sh),
+# the whole git history (the version code), and the signing key in the environment:
+# ROADTRIP_KEYSTORE (path), ROADTRIP_KEYSTORE_PASS, ROADTRIP_KEY_ALIAS.
 # Output: <output folder>/roadtrip.apk, named « <version> <commit> (built <date>) ».
 set -euo pipefail
 
-out="${1:?output folder}"
+out="$(mkdir -p "${1:?output folder}" && cd "$1" && pwd)"
 root="$(cd "$(dirname "$0")/.." && pwd)"
+app="$root/apps/roadtrip"
 : "${ANDROID_HOME:?the Android SDK}"
 : "${ROADTRIP_KEYSTORE:?the signing key}" "${ROADTRIP_KEYSTORE_PASS:?}" "${ROADTRIP_KEY_ALIAS:?}"
-mkdir -p "$out"
-android="$root/apps/roadtrip-android"
 
-echo "== page"
-python3 "$root/tools/vosk-models.py" "${ROADTRIP_CACHE:-$root/target}/vosk-models"
-cd "$root/apps/roadtrip"
-rm -rf target/dx
-dx bundle --platform web --release
-page="$(find "$PWD/target/dx" -type d -path '*release/web/public' | head -n 1)"
-[[ -s "$page/index.html" ]] || { echo "no web bundle" >&2; exit 1; }
-assets="$android/app/src/main/assets/b2-page"
-rm -rf "$assets"
-mkdir -p "$assets"
-cp -R "$page/." "$assets/"
-
-echo "== node"
-# The NDK of the B2 apps (r27c).
+# The NDK of the B2 apps (r27c); dx finds it through these variables.
 ndk="$ANDROID_HOME/ndk/27.2.12479018"
-bin="$ndk/toolchains/llvm/prebuilt/linux-x86_64/bin"
-[[ -d "$bin" ]] || { echo "NDK 27.2.12479018 missing: sdkmanager --install \"ndk;27.2.12479018\"" >&2; exit 1; }
-api=26
-jni="$android/app/src/main/jniLibs"
-rm -rf "$jni"
-for pair in aarch64-linux-android:arm64-v8a x86_64-linux-android:x86_64; do
-  target="${pair%%:*}" abi="${pair##*:}"
-  rustup target add "$target" >/dev/null
-  up="$(echo "$target" | tr 'a-z-' 'A-Z_')"
-  low="${target//-/_}"
-  export "CARGO_TARGET_${up}_LINKER=$bin/$target$api-clang"
-  export "CC_${low}=$bin/$target$api-clang" "CXX_${low}=$bin/$target$api-clang++" "AR_${low}=$bin/llvm-ar"
-  "$root/tools/node-cargo.sh" build --release --lib --target "$target"
-  mkdir -p "$jni/$abi"
-  cp "$android/node/target/$target/release/libroadtrip_node.so" "$jni/$abi/"
-done
+[[ -d "$ndk/toolchains" ]] || { echo "NDK 27.2.12479018 missing: sdkmanager --install \"ndk;27.2.12479018\"" >&2; exit 1; }
+export ANDROID_NDK_HOME="$ndk" NDK_HOME="$ndk"
+bt="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -n 1)"
+llvm="$ndk/toolchains/llvm/prebuilt/linux-x86_64/bin"
 
-echo "== APK"
-cd "$android"
-commit="$(git -C "$root" rev-parse --short=12 HEAD)"
-export ROADTRIP_VERSION_NAME="${ROADTRIP_VERSION_NAME:-0.1.0} $commit (built $(date -u +%Y-%m-%d))"
+# dx of the lock file's dioxus.
+want="$(awk '/^name = "dioxus"$/ { getline; gsub(/[^0-9.]/, ""); print; exit }' "$app/Cargo.lock")"
+have="$(dx --version 2>/dev/null | awk '{ print $2 }')"
+[[ "$have" == "$want" ]] || { echo "dx $want needed (found « $have »): cargo install dioxus-cli --version $want --locked" >&2; exit 1; }
+
 # Android installs an update only with a greater versionCode: the number of commits of the
 # history, which grows with each commit of main. No counter is kept anywhere.
 [[ "$(git -C "$root" rev-parse --is-shallow-repository)" == false ]] \
   || { echo "a shallow clone: the versionCode needs the whole history (git fetch --unshallow)" >&2; exit 1; }
-ROADTRIP_VERSION_CODE="$(git -C "$root" rev-list --count HEAD)"
-export ROADTRIP_VERSION_CODE
-./gradlew --quiet assembleRelease
-bt="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -n 1)"
-unsigned="$(find app/build/outputs/apk/release -name '*.apk' | head -n 1)"
-"$bt/zipalign" -f 4 "$unsigned" "$out/aligned.apk"
+code="$(git -C "$root" rev-list --count HEAD)"
+commit="$(git -C "$root" rev-parse --short=12 HEAD)"
+version="$(sed -n 's/^version = "\(.*\)"/\1/p' "$app/Cargo.toml" | head -n 1)"
+label="$version $commit (built $(date -u +%Y-%m-%d))"
+echo "Roadtrip $label (code $code)"
+
+# The pages of 16 KB (A12): the NDK r27 aligns on 4 KB by default.
+export RUSTFLAGS="${RUSTFLAGS:-} -C link-arg=-Wl,-z,max-page-size=16384"
+
+libs="$out/libs"
+rm -rf "$libs"
+gradle=""
+# x86_64 first, kept aside; aarch64 last: its Gradle project makes the APK, with both.
+for pair in x86_64-linux-android:x86_64 aarch64-linux-android:arm64-v8a; do
+  triple="${pair%%:*}" abi="${pair##*:}"
+  echo "== $abi ($triple)"
+  rustup target add "$triple" >/dev/null
+  rm -rf "$app/target/dx"
+  # dx takes the renderer feature of the platform (`mobile`), as for the NodusRetis app.
+  "$root/tools/with-b2.sh" dx bundle --platform android --release --target "$triple" --locked
+  gradlew="$(find "$app/target/dx" -name gradlew -path '*release*' | head -n 1)"
+  [[ -n "$gradlew" ]] || { echo "no Gradle project under target/dx" >&2; exit 1; }
+  gradle="$(dirname "$gradlew")"
+  mkdir -p "$libs/$abi"
+  cp "$gradle/app/src/main/jniLibs/$abi/"*.so "$libs/$abi/"
+done
+jni="$gradle/app/src/main/jniLibs"
+rm -rf "$jni"
+cp -R "$libs" "$jni"
+
+echo "== Vosk models"
+python3 "$root/tools/vosk-models.py" "${ROADTRIP_CACHE:-${XDG_CACHE_HOME:-$HOME/.cache}/nodus-roadtrip}/vosk-models" \
+  --android "$gradle/app/src/main/assets"
+
+echo "== APK"
+# dx writes versionCode 1 and the crate's version: the version of this build goes into its
+# Gradle project, which then makes the release APK (signed below, not by Gradle).
+sed -i -E \
+  -e "s/versionCode = [0-9]+/versionCode = $code/" \
+  -e "s|versionName = \"[^\"]*\"|versionName = \"$label\"|" \
+  "$gradle/app/build.gradle.kts"
+grep -E "applicationId|versionCode|versionName|minSdk|targetSdk" "$gradle/app/build.gradle.kts"
+(cd "$gradle" && ./gradlew --quiet assembleRelease)
+unsigned="$(find "$gradle/app/build/outputs/apk/release" -name '*.apk' | head -n 1)"
+[[ -n "$unsigned" ]] || { echo "no release APK" >&2; exit 1; }
+
+echo "== checks (A12)"
+fail=0
+for abi in arm64-v8a x86_64; do
+  so="$(unzip -Z1 "$unsigned" | grep "^lib/$abi/" || true)"
+  [[ -n "$so" ]] || { echo "FAILED: no lib/$abi in the APK" >&2; fail=1; continue; }
+  echo "lib/$abi: $(tr '\n' ' ' <<<"$so")"
+  for f in $so; do
+    tmp="$(mktemp)"
+    unzip -p "$unsigned" "$f" >"$tmp"
+    # Each LOAD segment aligned on 16 KB (2**14) or more.
+    bad="$("$llvm/llvm-readelf" -lW "$tmp" | awk '$1 == "LOAD" { a = strtonum($NF); if (a < 16384) print a }')"
+    rm -f "$tmp"
+    if [[ -n "$bad" ]]; then
+      echo "FAILED: $f has LOAD segments aligned on $bad" >&2
+      fail=1
+    fi
+  done
+done
+"$bt/zipalign" -f -P 16 4 "$unsigned" "$out/aligned.apk"
+"$bt/zipalign" -c -P 16 4 "$out/aligned.apk" >/dev/null \
+  || { echo "FAILED: the APK does not keep the libraries aligned on 16 KB" >&2; fail=1; }
+[[ "$fail" == 0 ]] || exit 1
+echo "16 KB pages: PASSED"
+
 "$bt/apksigner" sign --ks "$ROADTRIP_KEYSTORE" --ks-pass env:ROADTRIP_KEYSTORE_PASS \
   --ks-key-alias "$ROADTRIP_KEY_ALIAS" --out "$out/roadtrip.apk" "$out/aligned.apk"
-rm -f "$out/aligned.apk" "$out/roadtrip.apk.idsig"
+rm -rf "$out/aligned.apk" "$out/roadtrip.apk.idsig" "$libs"
 "$bt/apksigner" verify "$out/roadtrip.apk"
-echo "Roadtrip $ROADTRIP_VERSION_NAME"
-ls -l "$out/roadtrip.apk"
+"$bt/aapt2" dump badging "$out/roadtrip.apk" 2>/dev/null | grep -E "^package:|native-code|sdkVersion" || true
+printf '%s\n' "$label" >"$out/roadtrip.apk.label"
+echo "Roadtrip $label: $(du -h "$out/roadtrip.apk" | cut -f1)"
