@@ -91,7 +91,7 @@ fi
 # The connected devices: "devicectl:<id>" (iOS 17 and later) or "ios-deploy:<UDID>".
 find_devices() {
   devices=()
-  local seen="" n=0 id name udid os
+  local seen="" n=0 id name udid os kind
   want() { [[ -z "${ROADTRIP_IOS_DEVICES:-}" ]] || tr ',' '\n' <<<"$ROADTRIP_IOS_DEVICES" | grep -qixF -e "$1" -e "$2"; }
   in_profile() { grep -qixF "$1" <<<"$udids"; }
   xcrun devicectl list devices --json-output "$work/devices.json" >/dev/null 2>&1 || true
@@ -102,7 +102,10 @@ find_devices() {
     local transport mode_dev
     transport="$(plutil -extract "result.devices.$n.connectionProperties.transportType" raw "$work/devices.json" 2>/dev/null || true)"
     mode_dev="$(plutil -extract "result.devices.$n.deviceProperties.developerModeStatus" raw "$work/devices.json" 2>/dev/null || echo '?')"
+    kind="$(plutil -extract "result.devices.$n.hardwareProperties.deviceType" raw "$work/devices.json" 2>/dev/null || true)"
     n=$((n + 1))
+    # Only phones and tablets: devicectl also lists the Apple TV, HomePod or Watch nearby.
+    [[ "$kind" == iPhone || "$kind" == iPad ]] || continue
     [[ -n "$transport" ]] || continue
     ((${os%%.*} >= 17)) 2>/dev/null || continue
     want "$name" "$udid" || continue
