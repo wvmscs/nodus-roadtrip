@@ -94,3 +94,5 @@ jobs:
             cargo sweep --maxsize 30GB "$p" | tail -n 1
             echo "$p/target: $(du -sh "$p/target" | cut -f1)"
           done
+          # The free space of the runner's machine, for its operator.
+          df -h ~
