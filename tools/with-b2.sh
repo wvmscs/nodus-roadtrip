@@ -20,7 +20,8 @@ set -euo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd)"
 app="$root/apps/roadtrip"
 revs="$(sed -n 's/.*git = "https:\/\/github.com\/wvmscs\/nodus-retis", rev = "\([0-9a-f]*\)".*/\1/p' "$app/Cargo.toml" | sort -u)"
-[[ "$(wc -l <<<"$revs")" == 1 && -n "$revs" ]] \
+# One commit: one line (not « wc -l », whose output macOS pads with spaces).
+[[ -n "$revs" && "$revs" != *$'\n'* ]] \
   || { echo "apps/roadtrip/Cargo.toml: the nodus-retis dependencies need one commit" >&2; exit 1; }
 rev="$revs"
 : "${B2_SRC:?a git repository of nodus-retis that has commit $rev}"
