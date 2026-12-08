@@ -1,9 +1,9 @@
 # roadtrip (l'application)
 
 NodusRetis Roadtrip : une application Dioxus à deux moteurs, comme l'application
-NodusRetis. La page web (servie par `b2 web` du nœud de l'utilisateur) et l'application
-Android, qui embarque son propre nœud B2 et utilise les services du téléphone
-(docs/android.fr.md). Les règles sont dans
+NodusRetis. La page web (servie par `b2 web` du nœud de l'utilisateur) et les applications
+Android et iOS, qui embarquent leur propre nœud B2 et utilisent les services du téléphone
+(docs/android.fr.md, docs/ios.fr.md). Les règles sont dans
 [`roadtrip-core`](../../crates/roadtrip-core) ; ici, les écrans et les services de
 l'appareil. Conception : [`docs/design.fr.md`](../../docs/design.fr.md).
 
@@ -78,7 +78,13 @@ commandes vocales (Vosk pour Android), les boutons du casque (MediaSession), et 
 de premier plan garde le trajet actif écran verrouillé. La carte est la même que sur le
 web.
 
-Pas encore : l'application iOS.
+Sur iOS, les frameworks d'Apple font le même travail, appelés depuis Rust par
+[`roadtrip-ios`](../../crates/roadtrip-ios) : la position (Core Location), la voix
+(AVAudioEngine et le codec AAC d'AVAudioConverter, casque Bluetooth par le profil d'appel),
+la lecture à voix haute (AVSpeechSynthesizer), les commandes vocales (la reconnaissance
+vocale du téléphone, sur le téléphone seulement), les boutons du casque
+(MPRemoteCommandCenter) ; les modes d'arrière-plan « audio » et « location » gardent le
+trajet actif écran verrouillé.
 
 ## Construire et essayer
 
@@ -92,6 +98,7 @@ export B2_SRC=<un dépôt nodus-retis>
 tools/with-b2.sh dx build --platform web --release --locked   # apps/roadtrip/target/dx/roadtrip/release/web/public
 tools/with-b2.sh cargo test --locked                          # « Groupe natif » : deux nœuds, par le code de l'application Android
 tools/android-build.sh <dossier>                              # l'APK Android (docs/android.fr.md)
+tools/ios-build.sh                                            # sur un Mac : l'application iOS, signée et installée (docs/ios.fr.md)
 ```
 
 Les modèles de parole ne sont pas dans le dépôt : les mettre dans l'application avant la
@@ -114,7 +121,7 @@ Le navigateur ne donne la position qu'à une page servie en HTTPS, ou depuis `lo
 | Fichier | Contenu |
 | --- | --- |
 | `src/app.rs` | Les écrans |
-| `src/device/` | Les services de l'appareil : horloge, langue, GPS, voix, stockage, carte ; `web.rs` ceux du navigateur, `native.rs` ceux du téléphone (par JNI) |
+| `src/device/` | Les services de l'appareil : horloge, langue, GPS, voix, stockage, carte ; `web.rs` ceux du navigateur, `native.rs` ceux du téléphone (par JNI sur Android, `roadtrip-ios` sur iOS) |
 | `src/group/` | Le lien avec le groupe B2 ; `web.rs` par l'API HTTP de `b2 web`, `native.rs` le nœud propre de l'application (et l'essai « Groupe natif ») |
 | `android/` | L'activité Android avec les services du téléphone (`MainActivity.kt`), le manifeste, les règles de réduction |
 | `src/demo.rs` | Le convoi simulé |

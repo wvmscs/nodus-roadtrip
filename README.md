@@ -8,6 +8,7 @@ Version française : [`README.fr.md`](README.fr.md).
 ## Status
 
 - `crates/roadtrip-core`: the rules of the app, tested on a simulated convoy.
+- `crates/roadtrip-ios`: the services of the iPhone (Apple's frameworks) for the iOS app.
 - `apps/roadtrip`: the app, in a web browser for now: the riding screen (sound only), the
   stopped screen (offline map, group, meeting point), the GPS with the user's consent, and
   a demo with a simulated convoy. The page served by `b2 web` of a B2 node shares the

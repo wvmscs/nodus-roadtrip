@@ -5,8 +5,9 @@
 //! position, the microphone and the AAC codec, the playback, the system voice, Vosk, the
 //! headset buttons, the ride service) and this module reaches it through JNI. The map is
 //! the same as on the web (public/map.js, in the app's web view), called through
-//! `document::eval`. On another system (the tests on a computer) the phone's services are
-//! absent.
+//! `document::eval`. On iOS, Apple's frameworks do the same work, through Roadtrip's crate
+//! `roadtrip-ios` (docs/ios.md), called directly. On another system (the tests on a
+//! computer) the phone's services are absent.
 
 use std::path::PathBuf;
 use std::sync::Mutex;
@@ -17,9 +18,11 @@ use roadtrip_core::motion::Fix;
 use roadtrip_core::Lang;
 use tokio::sync::oneshot;
 
+#[cfg(any(target_os = "ios", roadtrip_check_ios))]
+use ios_bridge as bridge;
 #[cfg(target_os = "android")]
 use jni_bridge as bridge;
-#[cfg(not(target_os = "android"))]
+#[cfg(not(any(target_os = "android", target_os = "ios", roadtrip_check_ios)))]
 use no_bridge as bridge;
 
 /// The time, in ms since 1970.
@@ -80,7 +83,15 @@ pub fn app_dir() -> Result<PathBuf, String> {
         }
         Ok(PathBuf::from(format!("/data/data/{package}/files")))
     }
-    #[cfg(not(target_os = "android"))]
+    // The app's container: iOS gives its folder as HOME, keeps `Library/Application
+    // Support` through an update and deletes it at uninstall (I6, I15).
+    #[cfg(target_os = "ios")]
+    {
+        std::env::var_os("HOME")
+            .map(|home| PathBuf::from(home).join("Library/Application Support"))
+            .ok_or_else(|| "no HOME".into())
+    }
+    #[cfg(not(any(target_os = "android", target_os = "ios")))]
     {
         std::env::var_os("ROADTRIP_APP_DIR")
             .map(PathBuf::from)
@@ -174,6 +185,8 @@ fn refusal(why: &str) -> String {
     match why {
         "location-refused" => t.location_refused.into(),
         "microphone-refused" => t.microphone_refused.into(),
+        "speech-refused" => t.speech_refused.into(),
+        "speech-unavailable" => t.speech_unavailable.into(),
         other => other.into(),
     }
 }
@@ -438,8 +451,8 @@ fn answer(method: &str, result: Result<String, String>) {
     }
 }
 
-/// Without Android (the tests on a computer): no phone's services.
-#[cfg(not(target_os = "android"))]
+/// Without Android or iOS (the tests on a computer): no phone's services.
+#[cfg(not(any(target_os = "android", target_os = "ios", roadtrip_check_ios)))]
 mod no_bridge {
     pub const PRESENT: bool = false;
 
@@ -642,5 +655,133 @@ mod jni_bridge {
                 None => Ok(value.unwrap_or_default()),
             },
         );
+    }
+}
+
+/// Apple's frameworks, through `roadtrip-ios` (docs/ios.md): the same methods as
+/// `RoadtripDevice` on Android, with the same arguments, called directly. Checked on a
+/// computer with `--cfg roadtrip_check_ios`.
+#[cfg(any(target_os = "ios", roadtrip_check_ios))]
+mod ios_bridge {
+    use std::sync::{Mutex, Once};
+
+    use base64::Engine;
+    use roadtrip_core::geo::Point;
+    use roadtrip_core::motion::Fix;
+
+    pub const PRESENT: bool = true;
+
+    /// The sentences of the voice command being listened for: Apple's recognition is not
+    /// limited to them, so its transcript is brought to the nearest one (I12).
+    static GRAMMAR: Mutex<Vec<String>> = Mutex::new(Vec::new());
+
+    struct Receivers;
+
+    impl roadtrip_ios::Events for Receivers {
+        fn fix(&self, t_ms: u64, lat: f64, lon: f64, speed: Option<f64>, heading: Option<f64>) {
+            super::gps_fix(Fix {
+                t_ms,
+                point: Point::new(lat, lon),
+                speed_mps: speed,
+                heading_deg: heading,
+            });
+        }
+
+        fn gps_error(&self, why: &str) {
+            super::gps_error(why);
+        }
+
+        fn samples(&self, pcm: &[f32]) {
+            super::mic_samples(pcm);
+        }
+
+        fn frame(&self, aac: &[u8]) {
+            super::mic_frame(base64::engine::general_purpose::STANDARD.encode(aac));
+        }
+
+        fn headset(&self, command: bool) {
+            super::headset_button(command);
+        }
+
+        fn answer(&self, method: &str, result: Result<String, String>) {
+            let result = if method == "commandsListen" {
+                let grammar = std::mem::take(&mut *GRAMMAR.lock().unwrap());
+                result.map(|heard| {
+                    roadtrip_core::command::closest(&heard, &grammar)
+                        .unwrap_or_default()
+                        .to_string()
+                })
+            } else {
+                result
+            };
+            super::answer(method, result);
+        }
+    }
+
+    fn attach() {
+        static ONCE: Once = Once::new();
+        ONCE.call_once(|| roadtrip_ios::attach(Box::new(Receivers)));
+    }
+
+    /// The tag of the speech recognition for `code` (« fr », « en »): the phone's own
+    /// when it is of that language, otherwise the usual one.
+    fn speech_tag(code: &str) -> String {
+        let phone = roadtrip_ios::lang();
+        if phone.to_ascii_lowercase().starts_with(code) {
+            phone
+        } else if code == "fr" {
+            "fr-FR".into()
+        } else {
+            "en-US".into()
+        }
+    }
+
+    fn arg<'a>(args: &[&'a str], i: usize) -> &'a str {
+        args.get(i).copied().unwrap_or_default()
+    }
+
+    /// The methods that return nothing.
+    pub fn call(method: &str, args: &[&str]) {
+        attach();
+        match method {
+            "speak" => roadtrip_ios::speak(arg(args, 0), arg(args, 1)),
+            "gpsStart" => roadtrip_ios::gps_start(),
+            "gpsStop" => roadtrip_ios::gps_stop(),
+            "micClose" => roadtrip_ios::mic_close(),
+            "play" => {
+                let frames = arg(args, 2)
+                    .split(',')
+                    .filter(|f| !f.is_empty())
+                    .filter_map(|f| base64::engine::general_purpose::STANDARD.decode(f).ok())
+                    .collect();
+                let gain = arg(args, 3).parse().unwrap_or(1.0);
+                roadtrip_ios::play(arg(args, 0), arg(args, 1), frames, gain);
+            }
+            "earcon" => {
+                let tones: Vec<(f32, u16)> = serde_json::from_str(arg(args, 0)).unwrap_or_default();
+                roadtrip_ios::earcon(tones);
+            }
+            "headset" => roadtrip_ios::headset(),
+            _ => {}
+        }
+    }
+
+    /// The methods that return a text: an empty text when a method that answers later
+    /// started, otherwise the reason; `None` for a method that does not exist here.
+    pub fn text(method: &str, args: &[&str]) -> Option<String> {
+        attach();
+        Some(match method {
+            "lang" => roadtrip_ios::lang(),
+            "micPrepare" => roadtrip_ios::mic_prepare(),
+            "micOpen" => roadtrip_ios::mic_open(),
+            "commandsPrepare" => roadtrip_ios::commands_prepare(&speech_tag(arg(args, 0))),
+            "commandsListen" => {
+                let grammar: Vec<String> = serde_json::from_str(arg(args, 1)).unwrap_or_default();
+                *GRAMMAR.lock().unwrap() = grammar.clone();
+                let max_ms = arg(args, 2).parse().unwrap_or(5_000);
+                roadtrip_ios::commands_listen(&speech_tag(arg(args, 0)), grammar, max_ms)
+            }
+            _ => return None,
+        })
     }
 }

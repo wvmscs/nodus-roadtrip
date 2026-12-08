@@ -3,7 +3,9 @@
 #
 # dioxus-cli settings. The web page: index.html loads the map scripts of public/ (copied as
 # they are). The Android app (feature `mobile`): its activity with the phone's services and
-# its manifest (android/), the Vosk library, the Android versions (docs/android.md).
+# its manifest (android/), the Vosk library, the Android versions (docs/android.md). The
+# iOS app (feature `mobile`): its background modes and the texts of iOS's questions
+# (docs/ios.md); tools/ios-build.sh sets the minimum iOS version and signs it.
 [application]
 name = "roadtrip"
 android_main_activity = "android/MainActivity.kt"
@@ -29,3 +31,13 @@ gradle_dependencies = [
 ]
 # Keeps what Android's services and Vosk reach by name (JNI, JNA).
 proguard_rules = ["android/proguard-rules.pro"]
+
+[ios]
+# The ride goes on with the screen locked: the position and the voice (I7).
+background_modes = ["audio", "location"]
+
+# The texts of iOS's questions to the user (the app is in French first).
+[ios.plist]
+NSLocationWhenInUseUsageDescription = "Roadtrip partage ta position avec ton groupe et te guide vers les autres, aussi écran verrouillé pendant le trajet."
+NSMicrophoneUsageDescription = "Roadtrip envoie ta voix à ton groupe et écoute tes commandes vocales."
+NSSpeechRecognitionUsageDescription = "Roadtrip reconnaît tes commandes vocales sur le téléphone, sans rien envoyer à un serveur."

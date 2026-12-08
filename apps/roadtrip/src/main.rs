@@ -2,8 +2,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! NodusRetis Roadtrip, the app. The rules are in roadtrip-core; here are the screens and
 //! the services of the device. One app, two engines: the web page (`dx build --platform
-//! web`, served by `b2 web`) and the Android app (`dx bundle --platform android --features
-//! mobile`), which carries its own B2 node (docs/android.md).
+//! web`, served by `b2 web`) and the Android and iOS apps (`dx bundle --platform android`
+//! or `--platform ios`, feature `mobile`), which carry their own B2 node (docs/android.md,
+//! docs/ios.md).
 
 mod app;
 mod demo;

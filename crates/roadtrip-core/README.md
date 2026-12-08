@@ -13,7 +13,9 @@ The rules of NodusRetis Roadtrip, without hardware, network or interface. Design
 - `command`: the voice commands in French and in English (`parse`), the choice of a
   spoken name with the question when two names sound alike (`resolve`, `which`), the
   confirmation sound and sentence of each command, and the grammar given to the speech
-  recognition (`grammar`: only the sentences of the commands and the names of the group).
+  recognition (`grammar`: only the sentences of the commands and the names of the group);
+  the sentence of the grammar nearest to a free transcript (`closest`), for a speech
+  recognition that takes no grammar (iOS).
 - `voice`: when the microphone sends to the group (`Talk`): push to talk (press, release,
   or one button that toggles), or open intercom (opens after a few frames of voice, with
   the frames just before, closes after a silence; settings `intercom`). The short sounds

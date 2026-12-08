@@ -4,8 +4,8 @@
 # NodusRetis Roadtrip, the app: the riding screen and the stopped screen, the GPS with the
 # user's consent, the offline map of a region, the guidance « find the others ». One
 # Dioxus app with two engines, as the NodusRetis app: the web page (wasm, feature `web`),
-# served by `b2 web`, and the Android app (feature `mobile`), which carries its own B2
-# node (docs/android.md). Built with `dx`, through tools/with-b2.sh (the B2 libraries).
+# served by `b2 web`, and the Android and iOS apps (feature `mobile`), which carry their
+# own B2 node (docs/android.md, docs/ios.md). Built with `dx`, through tools/with-b2.sh (the B2 libraries).
 # Outside the workspace: it has its own Cargo.lock and is built per target.
 [package]
 name = "roadtrip"
@@ -55,10 +55,19 @@ tokio = { version = "1", features = ["sync", "time", "rt-multi-thread"] }
 [target.'cfg(target_os = "android")'.dependencies]
 jni = "0.21"
 
+# The phone's services on iOS: Apple's frameworks, through Roadtrip's crate roadtrip-ios
+# (docs/ios.md). Its functions exist on every system (they do nothing outside iOS): built
+# on a computer with `--cfg roadtrip_check_ios`, the app's iOS bridge is checked there.
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies.roadtrip-ios]
+path = "../../crates/roadtrip-ios"
+
 [dev-dependencies]
 # The test « Native group »: two nodes joined by the direct transport on the loopback.
 tokio = { version = "1", features = ["macros", "rt-multi-thread", "time"] }
 tempfile = "3"
+
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ["cfg(roadtrip_check_ios)"] }
 
 [workspace]
 

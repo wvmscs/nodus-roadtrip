@@ -1,0 +1,25 @@
+# SPDX-FileCopyrightText: 2026 William VITAL, FR (wvmscs)
+# SPDX-License-Identifier: GPL-3.0-or-later
+[package]
+name = "roadtrip-ios"
+description = "The phone's services of Roadtrip on iOS: Apple's frameworks, called through objc2"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+
+[dependencies]
+roadtrip-core = { path = "../roadtrip-core" }
+
+[target.'cfg(target_os = "ios")'.dependencies]
+objc2 = "0.6"
+block2 = "0.6"
+dispatch2 = "0.3"
+objc2-foundation = "0.3"
+objc2-avf-audio = "0.3"
+objc2-core-location = "0.3"
+objc2-speech = "0.3"
+objc2-media-player = "0.3"
+objc2-core-audio-types = "0.3"
