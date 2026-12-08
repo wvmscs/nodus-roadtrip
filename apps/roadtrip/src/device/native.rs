@@ -187,7 +187,27 @@ fn refusal(why: &str) -> String {
         "microphone-refused" => t.microphone_refused.into(),
         "speech-refused" => t.speech_refused.into(),
         "speech-unavailable" => t.speech_unavailable.into(),
+        "place-not-found" => t.map_place_not_found.into(),
         other => other.into(),
+    }
+}
+
+/// The place of a city typed by the rider, found by the phone (docs/map-download.md, M9):
+/// latitude, longitude, name.
+pub async fn geocode(name: &str) -> Result<(f64, f64, String), String> {
+    #[derive(serde::Deserialize)]
+    struct Place {
+        lat: f64,
+        lon: f64,
+        label: String,
+    }
+    match ask("geocode", &[name]).await {
+        Ok(json) => {
+            let p: Place = serde_json::from_str(&json).map_err(|e| e.to_string())?;
+            Ok((p.lat, p.lon, p.label))
+        }
+        Err(e) if e == absent() => Err(crate::texts::texts(lang()).map_city_unavailable.into()),
+        Err(e) => Err(e),
     }
 }
 
@@ -229,25 +249,17 @@ pub mod map {
         serde_json::to_string(text).unwrap_or_else(|_| "\"\"".into())
     }
 
-    /// Opens the region file chosen in the file input `input_id`, keeps it on the device
-    /// for the next uses, and returns its name.
-    pub async fn choose(container: &str, input_id: &str) -> Result<Option<String>, String> {
+    /// Opens a map kept by the app (docs/map-download.md): the web view reads it from the
+    /// app's handler `maps/<file>`, with the attribution of its source (M10).
+    pub async fn open_kept(container: &str, file: &str, attribution: &str) -> Result<(), String> {
         run(format!(
-            "const i = document.getElementById({}); const f = i && i.files && i.files[0]; \
-             if (!f) {{ return null; }} return await roadtripMap.choose({}, f);",
-            quoted(input_id),
-            quoted(container)
+            "return await roadtripMap.openUrl({}, {}, {});",
+            quoted(container),
+            quoted(&format!("{}/{file}", crate::maps::HANDLER)),
+            quoted(attribution)
         ))
         .await
-    }
-
-    /// Opens the region file kept on the device, if there is one, and returns its name.
-    pub async fn restore(container: &str) -> Result<Option<String>, String> {
-        run(format!(
-            "return await roadtripMap.restore({});",
-            quoted(container)
-        ))
-        .await
+        .map(drop)
     }
 
     pub use crate::device::view::{Place, View};
@@ -774,6 +786,7 @@ mod ios_bridge {
             "lang" => roadtrip_ios::lang(),
             "micPrepare" => roadtrip_ios::mic_prepare(),
             "micOpen" => roadtrip_ios::mic_open(),
+            "geocode" => roadtrip_ios::geocode(arg(args, 0)),
             "commandsPrepare" => roadtrip_ios::commands_prepare(&speech_tag(arg(args, 0))),
             "commandsListen" => {
                 let grammar: Vec<String> = serde_json::from_str(arg(args, 1)).unwrap_or_default();

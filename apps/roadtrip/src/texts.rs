@@ -30,7 +30,54 @@ pub struct Texts {
     pub meeting_cancel: &'static str,
     pub region: &'static str,
     pub region_none: &'static str,
+    #[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
     pub region_help: &'static str,
+    #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
+    pub map_none: &'static str,
+    #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
+    pub map_download: &'static str,
+    #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
+    pub map_choose: &'static str,
+    #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
+    pub map_around: &'static str,
+    #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
+    pub map_radius: &'static str,
+    #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
+    pub map_city: &'static str,
+    #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
+    pub map_find: &'static str,
+    #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
+    pub map_size: &'static str,
+    #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
+    pub map_go: &'static str,
+    #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
+    pub map_progress: &'static str,
+    #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
+    pub map_cancel: &'static str,
+    #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
+    pub map_leave: &'static str,
+    #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
+    pub map_kept: &'static str,
+    #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
+    pub map_remove: &'static str,
+    #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
+    pub map_another: &'static str,
+    #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
+    pub map_maps: &'static str,
+    #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
+    pub map_no_source: &'static str,
+    #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
+    pub map_no_space: &'static str,
+    #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
+    pub map_tor: &'static str,
+    #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
+    pub map_place_not_found: &'static str,
+    #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
+    pub map_city_unavailable: &'static str,
+    #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
+    pub map_estimating: &'static str,
+    #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
+    pub megabytes: &'static str,
     pub unverified: &'static str,
     pub no_node: &'static str,
     pub access_code: &'static str,
@@ -45,7 +92,9 @@ pub struct Texts {
     pub node_failed: &'static str,
     pub location_refused: &'static str,
     pub microphone_refused: &'static str,
+    #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
     pub speech_refused: &'static str,
+    #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
     pub speech_unavailable: &'static str,
     pub talk: &'static str,
     pub talking: &'static str,
@@ -105,6 +154,29 @@ const FR: Texts = Texts {
     region: "Carte",
     region_none: "Aucune carte",
     region_help: "Choisissez le fichier .pmtiles de la région avant le départ. La carte marche ensuite sans réseau.",
+    map_none: "Pas encore de carte. Téléchargez la carte de la balade avant le départ : elle marche ensuite sans réseau.",
+    map_download: "Télécharger la carte",
+    map_choose: "Choisir la zone",
+    map_around: "Autour de moi",
+    map_radius: "Rayon",
+    map_city: "Ou une ville",
+    map_find: "Chercher",
+    map_size: "Taille",
+    map_go: "Télécharger",
+    map_progress: "Téléchargement",
+    map_cancel: "Annuler",
+    map_leave: "Vous pouvez quitter cet écran : le téléchargement continue.",
+    map_kept: "Cartes sur le téléphone",
+    map_remove: "Supprimer",
+    map_another: "Télécharger une autre zone",
+    map_maps: "Cartes",
+    map_no_source: "Aucune source de carte n'est réglée.",
+    map_no_space: "Pas assez de place sur le téléphone pour cette zone.",
+    map_tor: "Par Tor",
+    map_place_not_found: "Ville introuvable.",
+    map_city_unavailable: "La recherche d'une ville n'est pas encore là sur ce téléphone : « Autour de moi » marche.",
+    map_estimating: "Calcul de la taille…",
+    megabytes: "Mo",
     unverified: "non vérifié",
     no_node: "Page ouverte hors d'un nœud B2 : pas de groupe. La démo marche.",
     access_code: "Code d'accès de b2 web",
@@ -179,6 +251,29 @@ const EN: Texts = Texts {
     region: "Map",
     region_none: "No map",
     region_help: "Choose the .pmtiles file of the region before you leave. The map then works without a network.",
+    map_none: "No map yet. Download the map of the ride before departure: it then works without a network.",
+    map_download: "Download the map",
+    map_choose: "Choose the zone",
+    map_around: "Around me",
+    map_radius: "Radius",
+    map_city: "Or a city",
+    map_find: "Find",
+    map_size: "Size",
+    map_go: "Download",
+    map_progress: "Downloading",
+    map_cancel: "Cancel",
+    map_leave: "You can leave this screen: the download goes on.",
+    map_kept: "Maps on the phone",
+    map_remove: "Remove",
+    map_another: "Download another zone",
+    map_maps: "Maps",
+    map_no_source: "No map source is set.",
+    map_no_space: "Not enough space on the phone for this zone.",
+    map_tor: "Through Tor",
+    map_place_not_found: "City not found.",
+    map_city_unavailable: "Finding a city is not there yet on this phone: « Around me » works.",
+    map_estimating: "Working out the size…",
+    megabytes: "MB",
     unverified: "not verified",
     no_node: "Page opened outside a B2 node: no group. The demo works.",
     access_code: "Access code of b2 web",

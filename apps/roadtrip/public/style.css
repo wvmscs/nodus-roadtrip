@@ -111,3 +111,10 @@ button.talk { touch-action: none; user-select: none; -webkit-user-select: none; 
 .call.ringing { color: var(--accent); }
 .call.private { color: #e5484d; }
 .call-list { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+/* « Télécharger la carte » (phone app). */
+.map-sheet { display: flex; flex-direction: column; gap: 0.75rem; padding: 0.75rem 1rem; }
+.map-sheet progress { width: 100%; height: 1rem; }
+.map-city, .map-radius { display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap; }
+.map-city input { flex: 1; min-width: 8rem; }
+.kept { list-style: none; padding: 0; margin: 0; }
+.kept li { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; padding: 0.4rem 0; }

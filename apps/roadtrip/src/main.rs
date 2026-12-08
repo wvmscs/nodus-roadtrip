@@ -10,6 +10,10 @@ mod app;
 mod demo;
 mod device;
 mod group;
+#[cfg(not(target_arch = "wasm32"))]
+mod map_download;
+#[cfg(not(target_arch = "wasm32"))]
+mod maps;
 mod texts;
 
 fn main() {

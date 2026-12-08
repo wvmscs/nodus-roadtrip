@@ -1132,9 +1132,6 @@ fn Stopped(
 /// The offline map of the region, with the rider, the group and the meeting point.
 #[component]
 fn MapPanel(lang: Lang, trip: Signal<Trip>) -> Element {
-    let t = texts(lang);
-    let mut region = use_signal(|| None::<String>);
-    let mut failure = use_signal(|| None::<String>);
     use_drop(map::close);
     use_effect(move || {
         let tr = trip.read();
@@ -1153,18 +1150,24 @@ fn MapPanel(lang: Lang, trip: Signal<Trip>) -> Element {
             meeting: tr.meeting_point().map(|m| place(&m.name, m.point)),
         });
     });
-    let mut opened = move |result: Result<Option<String>, String>| match result {
-        Ok(name) => {
-            failure.set(None);
-            if name.is_some() {
-                region.set(name);
+    // The web page: the rider chooses a region file; the phone app downloads the zone
+    // of the ride (docs/map-download.md).
+    #[cfg(target_arch = "wasm32")]
+    let chooser = {
+        let t = texts(lang);
+        let mut region = use_signal(|| None::<String>);
+        let mut failure = use_signal(|| None::<String>);
+        let mut opened = move |result: Result<Option<String>, String>| match result {
+            Ok(name) => {
+                failure.set(None);
+                if name.is_some() {
+                    region.set(name);
+                }
             }
-        }
-        Err(e) => failure.set(Some(e)),
-    };
-    let label = region().unwrap_or_else(|| t.region_none.to_string());
-    rsx! {
-        section { class: "map-panel",
+            Err(e) => failure.set(Some(e)),
+        };
+        let label = region().unwrap_or_else(|| t.region_none.to_string());
+        rsx! {
             div { class: "map-bar",
                 span { "{t.region} : {label}" }
                 input {
@@ -1190,6 +1193,14 @@ fn MapPanel(lang: Lang, trip: Signal<Trip>) -> Element {
                 },
             }
         }
+    };
+    #[cfg(not(target_arch = "wasm32"))]
+    let chooser = rsx! {
+            crate::map_download::MapDownload { lang, trip }
+        div { id: "map", class: "map" }
+    };
+    rsx! {
+        section { class: "map-panel", {chooser} }
     }
 }
 

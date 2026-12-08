@@ -109,6 +109,12 @@ pub async fn node() -> Node {
     }
 }
 
+/// The node's Tor setting: a map download follows it (docs/map-download.md, M8b).
+pub async fn tor() -> Result<bool, String> {
+    let me = local().await?.me().await.map_err(|e| e.to_string())?;
+    Ok(me.tor)
+}
+
 /// No access code in the native app.
 pub async fn login(_code: &str) -> Result<(), String> {
     Ok(())

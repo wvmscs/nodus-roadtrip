@@ -24,6 +24,7 @@
 pub mod announce;
 pub mod command;
 pub mod exchange;
+#[cfg(feature = "extract")]
 pub mod extract;
 pub mod geo;
 pub mod guidance;

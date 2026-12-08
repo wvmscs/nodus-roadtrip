@@ -20,6 +20,8 @@
 mod audio;
 mod device;
 #[cfg(target_os = "ios")]
+mod geocode;
+#[cfg(target_os = "ios")]
 mod headset;
 #[cfg(target_os = "ios")]
 mod location;
@@ -33,6 +35,8 @@ pub use device::*;
 /// The reasons that the app turns into a line for the user (A14, I8).
 pub mod reason {
     pub const LOCATION_REFUSED: &str = "location-refused";
+    /// The city typed was not found (or the geocoder could not be reached).
+    pub const PLACE_NOT_FOUND: &str = "place-not-found";
     pub const MICROPHONE_REFUSED: &str = "microphone-refused";
     pub const SPEECH_REFUSED: &str = "speech-refused";
     /// The phone cannot recognise the language on the device (I12).

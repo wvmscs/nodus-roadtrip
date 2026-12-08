@@ -148,6 +148,18 @@ pub fn commands_prepare(tag: &str) -> String {
     started()
 }
 
+/// Finds the place of a city typed by the rider (M9); answers `geocode` with
+/// « {"lat":…,"lon":…,"label":"…"} ».
+#[cfg_attr(not(target_os = "ios"), allow(unused_variables))]
+pub fn geocode(name: &str) -> String {
+    #[cfg(target_os = "ios")]
+    {
+        let name = name.to_string();
+        on_main(move |mtm| crate::geocode::find(mtm, &name));
+    }
+    started()
+}
+
 /// Listens for one command, at most `max_ms`; `sentences` makes them more likely. Answers
 /// `commandsListen` with the transcript (empty when nothing was heard).
 #[cfg_attr(not(target_os = "ios"), allow(unused_variables))]

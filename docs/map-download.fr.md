@@ -47,8 +47,9 @@ de référence en anglais : [`map-download.md`](map-download.md) ; les tableaux 
   HTTP y vont, rien d'autre du motard. La source apprend la zone téléchargée, pas le
   trajet.
 - M8b : Tor comme le nœud : réglage Tor du nœud activé → les requêtes passent par un Tor
-  embarqué de B2 (`EmbeddedTor`, comme `b2-lists` et `b2-blossom`), lancé pour le
-  téléchargement puis arrêté ; jamais de repli direct.
+  embarqué de B2 (`EmbeddedTor`, comme `b2-lists` et `b2-blossom`) ; son entrée SOCKS
+  reste tant que l'appli tourne, Tor dort entre deux téléchargements ; jamais de repli
+  direct. Réglage lu par `b2_app_core::api::Me::tor`.
 - M9 : la ville est trouvée par le téléphone : iOS, CLGeocoder, qui envoie le nom tapé à
   Apple ; Android plus tard, `android.location.Geocoder` après `isPresent()` (sans
   géocodeur : une ligne, « Autour de moi » reste).
