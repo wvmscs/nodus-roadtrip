@@ -37,12 +37,16 @@ if [[ ! -x "$bt/zipalign" ]]; then
 fi
 llvm="$ndk/toolchains/llvm/prebuilt/linux-x86_64/bin"
 # The tools of the checks of A12, before the long build.
-"$bt/zipalign" -h 2>&1 | grep -q -- "-P" || { echo "$bt/zipalign has no option -P" >&2; exit 1; }
+# zipalign is tried with -P on a small zip: its exit status says if it knows the option.
+python3 -c 'import sys, zipfile; zipfile.ZipFile(sys.argv[1], "w").writestr("a", "a")' "$out/probe.zip"
+"$bt/zipalign" -f -P 16 4 "$out/probe.zip" "$out/probe-aligned.zip" >/dev/null 2>&1 \
+  || { echo "$bt/zipalign does not accept -P 16" >&2; exit 1; }
+rm -f "$out/probe.zip" "$out/probe-aligned.zip"
 [[ -x "$llvm/llvm-readelf" ]] || { echo "no llvm-readelf in the NDK" >&2; exit 1; }
 
 # dx of the lock file's dioxus.
 want="$(awk '/^name = "dioxus"$/ { getline; gsub(/[^0-9.]/, ""); print; exit }' "$app/Cargo.lock")"
-have="$(dx --version 2>/dev/null | awk '{ print $2 }')"
+have="$(dx --version 2>/dev/null | awk '{ print $2 }' || true)"
 [[ "$have" == "$want" ]] || { echo "dx $want needed (found « $have »): cargo install dioxus-cli --version $want --locked" >&2; exit 1; }
 
 # Android installs an update only with a greater versionCode: the number of commits of the
@@ -51,7 +55,7 @@ have="$(dx --version 2>/dev/null | awk '{ print $2 }')"
   || { echo "a shallow clone: the versionCode needs the whole history (git fetch --unshallow)" >&2; exit 1; }
 code="$(git -C "$root" rev-list --count HEAD)"
 commit="$(git -C "$root" rev-parse --short=12 HEAD)"
-version="$(sed -n 's/^version = "\(.*\)"/\1/p' "$app/Cargo.toml" | head -n 1)"
+version="$(sed -n '/^version = /{s/^version = "\(.*\)"/\1/p;q}' "$app/Cargo.toml")"
 label="$version $commit (built $(date -u +%Y-%m-%d))"
 echo "Roadtrip $label (code $code)"
 
@@ -69,7 +73,7 @@ for pair in x86_64-linux-android:x86_64 aarch64-linux-android:arm64-v8a; do
   rm -rf "$app/target/dx"
   # dx takes the renderer feature of the platform (`mobile`), as for the NodusRetis app.
   "$root/tools/with-b2.sh" dx bundle --platform android --release --target "$triple" --locked
-  gradlew="$(find "$app/target/dx" -name gradlew -path '*release*' | head -n 1)"
+  gradlew="$(find "$app/target/dx" -name gradlew -path '*release*' -print -quit)"
   [[ -n "$gradlew" ]] || { echo "no Gradle project under target/dx" >&2; exit 1; }
   gradle="$(dirname "$gradlew")"
   mkdir -p "$libs/$abi"
@@ -92,7 +96,7 @@ sed -i -E \
   "$gradle/app/build.gradle.kts"
 grep -E "applicationId|versionCode|versionName|minSdk|targetSdk" "$gradle/app/build.gradle.kts"
 (cd "$gradle" && ./gradlew --quiet assembleRelease)
-unsigned="$(find "$gradle/app/build/outputs/apk/release" -name '*.apk' | head -n 1)"
+unsigned="$(find "$gradle/app/build/outputs/apk/release" -name '*.apk' -print -quit)"
 [[ -n "$unsigned" ]] || { echo "no release APK" >&2; exit 1; }
 
 echo "== checks (A12)"
