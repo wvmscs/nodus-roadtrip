@@ -120,9 +120,9 @@ there without the owner's agreement.
    a wildcard profile), with the devices in it (`ROADTRIP_IOS_PROFILE`, default
    `~/.config/b2/Roadtrip_Dev.mobileprovision`).
 2. `tools/ios-build.sh --check` lists what is missing, with the fix, and builds nothing.
-3. `tools/ios-build.sh` builds the app, names it « 0.1.0 <commit> (built <date>) »
+3. `tools/ios-build.sh` (the steps of NodusRetis's `app-ios-device.sh`) builds the app, versions it
    (`CFBundleShortVersionString` 0.1.0, `CFBundleVersion` the number of commits), signs it
-   with the profile and installs it on the connected iPhones and iPads.
+   with the profile, installs it on the connected iPhones and iPads (unlocked) and launches it.
 
 ### Use
 

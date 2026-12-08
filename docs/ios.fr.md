@@ -116,9 +116,9 @@ n'y est construit sans son accord.
    `~/.config/b2/Roadtrip_Dev.mobileprovision`).
 2. `tools/ios-build.sh --check` liste ce qui manque, avec la correction, sans rien
    construire.
-3. `tools/ios-build.sh` construit l'appli, la nomme « 0.1.0 <commit> (built <date>) »
+3. `tools/ios-build.sh` (les étapes d'`app-ios-device.sh` de NodusRetis) construit l'appli, la versionne
    (`CFBundleShortVersionString` 0.1.0, `CFBundleVersion` le nombre de commits), la signe
-   avec le profil et l'installe sur les iPhone et iPad branchés.
+   avec le profil, l'installe sur les iPhone et iPad branchés (déverrouillés) et la lance.
 
 ### Usage
 
