@@ -283,7 +283,7 @@ fn Choose(lang: Lang, trip: Signal<Trip>, on_done: EventHandler<()>) -> Element 
         (true, true, Some(Some(Err(e)))) => Some(Err(e.clone())),
         (true, true, Some(Some(Ok((e, tor))))) => Some(Ok(Some((e.bytes, e.fits, *tor)))),
     };
-    let ready = matches!(size, Some(Ok(Some((_, true, _)))));
+    let ready = matches!(size, Some(Ok(Some((_, Some(true) | None, _)))));
     rsx! {
         div { class: "map-sheet",
             h2 { "{t.map_choose}" }
@@ -323,8 +323,10 @@ fn Choose(lang: Lang, trip: Signal<Trip>, on_done: EventHandler<()>) -> Element 
                 Some(Ok(None)) => rsx! { p { class: "note", "{t.map_estimating}" } },
                 Some(Ok(Some((bytes, fits, tor)))) => rsx! {
                     p { "{t.map_size} : {mb(bytes)} {t.megabytes}" if tor { " · {t.map_tor}" } }
-                    if !fits {
-                        p { class: "error", "{t.map_no_space}" }
+                    match fits {
+                        Some(false) => rsx! { p { class: "error", "{t.map_no_space}" } },
+                        None => rsx! { p { class: "note", "{t.map_space_unknown}" } },
+                        Some(true) => rsx! {},
                     }
                 },
                 Some(Err(e)) => rsx! { p { class: "error", "{e}" } },

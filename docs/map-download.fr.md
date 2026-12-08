@@ -37,8 +37,12 @@ de référence en anglais : [`map-download.md`](map-download.md) ; les tableaux 
   de la source, les limites de la zone et « © OpenStreetMap ».
 - M5b : l'archive ne change pas pendant un téléchargement : l'`ETag` de la première
   réponse part en `If-Match` avec chaque plage suivante ; un `412` relance une fois le
-  téléchargement depuis le début ; une source sans `ETag` est refusée en une ligne.
+  téléchargement depuis le début, avec l'`ETag` que la source a alors ; un second `412`
+  donne une ligne. Une source sans `ETag`, ou avec seulement un `ETag` faible (`W/"…"`,
+  que `If-Match` ne reconnaît jamais, RFC 9110 13.1.1), est refusée en une ligne.
 - M6 : un téléchargement coupé (réseau, Annuler, appli arrêtée) ne laisse aucun fichier.
+  Le téléchargement écrit un fichier `.part`, renommé quand il est complet ; l'appli
+  efface les fichiers `.part` à son démarrage.
 - M7 : les cartes sont gardées dans le stockage propre de l'appli (iOS
   `Library/Application Support/maps`, Android plus tard `getFilesDir()/maps`) ; la page web
   garde pour l'instant le choix d'un fichier ; « Supprimer » retire le
@@ -57,7 +61,8 @@ de référence en anglais : [`map-download.md`](map-download.md) ; les tableaux 
   la carte (ODbL) ; sans attribution, le fichier est refusé.
 - M11 : chaque erreur donne une ligne : pas de réseau, source injoignable, Tor
   injoignable, ville introuvable. La place est vérifiée avant : taille M4 + 10 % contre
-  l'espace libre (`statvfs`) ; pas assez : une ligne, rien de téléchargé.
+  l'espace libre (`statvfs`) ; pas assez : une ligne, rien de téléchargé. Espace libre
+  inconnu (`statvfs` échoue) : une ligne le dit ; le motard peut quand même télécharger.
 
 ## 3. Tailles
 

@@ -53,6 +53,9 @@ pub enum Fetch {
 pub trait Source {
     /// The bytes of `range`, exactly.
     fn get(&mut self, range: Range) -> impl Future<Output = Result<Bytes, Fetch>> + Send;
+    /// Forgets the version of the archive (its `ETag`): the next request takes the version
+    /// the source has now. [`download`] calls it before it starts again after a change.
+    fn restart(&mut self);
 }
 
 /// The zone of the map: a square around a point, in degrees.
@@ -316,7 +319,10 @@ pub async fn download<S: Source, W: Write + Seek>(
             Ok(plan)
         };
         match attempt.await {
-            Err(Fetch::Changed) if again => again = false,
+            Err(Fetch::Changed) if again => {
+                again = false;
+                source.restart();
+            }
             other => return other,
         }
     }
@@ -471,6 +477,7 @@ mod tests {
         bytes: Bytes,
         requests: Vec<Range>,
         changed_from: Option<usize>,
+        restarts: usize,
     }
 
     impl Source for Memory {
@@ -484,6 +491,10 @@ mod tests {
             };
             std::future::ready(answer)
         }
+
+        fn restart(&mut self) {
+            self.restarts += 1;
+        }
     }
 
     fn memory(bytes: Bytes) -> Memory {
@@ -491,6 +502,7 @@ mod tests {
             bytes,
             requests: Vec::new(),
             changed_from: None,
+            restarts: 0,
         }
     }
 
@@ -649,8 +661,10 @@ mod tests {
             || false,
         ));
         assert_eq!(twice.unwrap_err(), Fetch::Changed);
-        // Started twice: the third request of the first try, the first of the second.
+        // Started twice: the third request of the first try, the first of the second; the
+        // version of the archive forgotten once, between the two.
         assert_eq!(source.requests.len(), 4);
+        assert_eq!(source.restarts, 1);
     }
 
     #[test]

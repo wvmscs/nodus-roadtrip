@@ -74,6 +74,25 @@ fn write_list(dir: &Path, kept: &[Kept]) -> Result<(), String> {
     std::fs::write(index(dir), json).map_err(|e| e.to_string())
 }
 
+/// Removes the `.part` files a stopped app left (M6): called when the app starts, before
+/// any download.
+pub fn clean() {
+    if let Ok(dir) = dir() {
+        clean_in(&dir);
+    }
+}
+
+fn clean_in(dir: &Path) {
+    let Ok(entries) = std::fs::read_dir(dir) else {
+        return;
+    };
+    for e in entries.flatten() {
+        if e.path().extension().is_some_and(|x| x == "part") {
+            let _ = std::fs::remove_file(e.path());
+        }
+    }
+}
+
 /// Removes a kept map: its file and its line (« Supprimer »).
 pub fn remove(file: &str) -> Result<(), String> {
     let dir = dir()?;
@@ -128,9 +147,8 @@ impl Source for Http {
                 let tag = answer
                     .headers()
                     .get(reqwest::header::ETAG)
-                    .and_then(|v| v.to_str().ok())
-                    .ok_or_else(|| Fetch::Failed("the source gives no ETag".into()))?;
-                *etag = Some(tag.to_string());
+                    .and_then(|v| v.to_str().ok());
+                *etag = Some(strong(tag)?);
             }
             let bytes = answer.bytes().await.map_err(|e| Fetch::Failed(cause(e)))?;
             if bytes.len() as u64 != range.length && range.offset != 0 {
@@ -138,6 +156,23 @@ impl Source for Http {
             }
             Ok(bytes)
         }
+    }
+
+    fn restart(&mut self) {
+        self.etag = None;
+    }
+}
+
+/// The `ETag` of the first answer, sent back in `If-Match`. `If-Match` compares strongly
+/// (RFC 9110, 13.1.1): a weak tag (`W/"…"`) never matches, so every range would answer
+/// `412`. No tag, or a weak one: the source does not suit (M5b).
+fn strong(tag: Option<&str>) -> Result<String, Fetch> {
+    match tag {
+        None => Err(Fetch::Failed("the source gives no ETag".into())),
+        Some(t) if t.starts_with("W/") => Err(Fetch::Failed(
+            "the source gives a weak ETag only: it does not suit".into(),
+        )),
+        Some(t) => Ok(t.to_string()),
     }
 }
 
@@ -205,7 +240,8 @@ fn rest() {
 /// (screen 2, M4, M11).
 pub struct Estimate {
     pub bytes: u64,
-    pub fits: bool,
+    /// `None`: the free space is not known (`statvfs` failed); the screen says so (M11).
+    pub fits: Option<bool>,
 }
 
 /// Reads the size of the zone at the source.
@@ -222,7 +258,7 @@ pub async fn estimate(url: &str, tor: bool, zone: Zone, max_zoom: u8) -> Result<
     let bytes = plan?.size();
     let dir = dir()?;
     std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
-    let fits = free(&dir).is_none_or(|f| bytes as f64 * MARGIN <= f as f64);
+    let fits = free(&dir).map(|f| bytes as f64 * MARGIN <= f as f64);
     Ok(Estimate { bytes, fits })
 }
 
@@ -385,6 +421,28 @@ mod tests {
         assert_eq!(day(1_796_688_000), "2026-12-08");
     }
 
+    #[test]
+    fn a_weak_or_missing_etag_is_refused() {
+        assert_eq!(strong(Some("\"abc\"")), Ok("\"abc\"".to_string()));
+        assert!(strong(Some("W/\"abc\"")).is_err());
+        assert!(strong(None).is_err());
+    }
+
+    #[test]
+    fn the_part_files_of_a_stopped_app_are_removed() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(dir.path().join("1.pmtiles.part"), b"half").unwrap();
+        std::fs::write(dir.path().join("2.pmtiles"), b"whole").unwrap();
+        std::fs::write(dir.path().join("maps.json"), b"[]").unwrap();
+        clean_in(dir.path());
+        let mut left: Vec<String> = std::fs::read_dir(dir.path())
+            .unwrap()
+            .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
+            .collect();
+        left.sort();
+        assert_eq!(left, ["2.pmtiles", "maps.json"]);
+    }
+
     /// A real source over HTTP (`Range`, `ETag`), without Tor: `ROADTRIP_TEST_MAP_URL`
     /// names a PMTiles archive that covers Florence; `ROADTRIP_APP_DIR` an empty folder.
     #[tokio::test]
@@ -395,14 +453,26 @@ mod tests {
         };
         let zone = Zone::around(43.7696, 11.2558, 1.0);
         let size = estimate(&url, false, zone, 14).await.unwrap();
-        assert!(size.bytes > 0 && size.fits);
+        assert!(size.bytes > 0 && size.fits == Some(true));
         let mut calls = 0;
-        let kept = download(&url, false, zone, 14, "Firenze", 1, |_, _| calls += 1, || false)
-            .await
-            .unwrap();
+        let kept = download(
+            &url,
+            false,
+            zone,
+            14,
+            "Firenze",
+            1,
+            |_, _| calls += 1,
+            || false,
+        )
+        .await
+        .unwrap();
         assert!(calls > 0);
         assert!(!kept.attribution.is_empty());
-        assert_eq!(list().first().map(|k| k.file.clone()), Some(kept.file.clone()));
+        assert_eq!(
+            list().first().map(|k| k.file.clone()),
+            Some(kept.file.clone())
+        );
         // The web view reads it back by ranges, as pmtiles.js.
         let request = http::Request::get(format!("/{HANDLER}/{}", kept.file))
             .header("Range", "bytes=0-6")

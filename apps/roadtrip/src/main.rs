@@ -19,6 +19,9 @@ mod texts;
 fn main() {
     #[cfg(target_arch = "wasm32")]
     dioxus::launch(app::App);
+    // A download the app could not end leaves a `.part` file (docs/map-download.md, M6).
+    #[cfg(not(target_arch = "wasm32"))]
+    maps::clean();
     #[cfg(all(not(target_arch = "wasm32"), feature = "mobile"))]
     dioxus::LaunchBuilder::new()
         .with_cfg(dioxus::mobile::Config::new().with_custom_head(device::head()))

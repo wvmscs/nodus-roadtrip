@@ -78,6 +78,8 @@ pub struct Texts {
     pub map_estimating: &'static str,
     #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
     pub megabytes: &'static str,
+    #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
+    pub map_space_unknown: &'static str,
     pub unverified: &'static str,
     pub no_node: &'static str,
     pub access_code: &'static str,
@@ -177,6 +179,7 @@ const FR: Texts = Texts {
     map_city_unavailable: "La recherche d'une ville n'est pas encore là sur ce téléphone : « Autour de moi » marche.",
     map_estimating: "Calcul de la taille…",
     megabytes: "Mo",
+    map_space_unknown: "Place libre sur le téléphone inconnue : vérifiez-la avant de télécharger.",
     unverified: "non vérifié",
     no_node: "Page ouverte hors d'un nœud B2 : pas de groupe. La démo marche.",
     access_code: "Code d'accès de b2 web",
@@ -274,6 +277,7 @@ const EN: Texts = Texts {
     map_city_unavailable: "Finding a city is not there yet on this phone: « Around me » works.",
     map_estimating: "Working out the size…",
     megabytes: "MB",
+    map_space_unknown: "Free space on the phone unknown: check it before you download.",
     unverified: "not verified",
     no_node: "Page opened outside a B2 node: no group. The demo works.",
     access_code: "Access code of b2 web",
