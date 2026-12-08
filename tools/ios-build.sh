@@ -28,8 +28,10 @@ root="$(cd "$(dirname "$0")/.." && pwd)"
 app="$root/apps/roadtrip"
 bundle_id="org.nodusretis.roadtrip"
 triple=aarch64-apple-ios
-# The oldest device: an iPad on iPadOS 15 (I13).
-export IPHONEOS_DEPLOYMENT_TARGET=15.0
+# The oldest device (I13): deployment_target of Dioxus.toml, the only place that sets it.
+IPHONEOS_DEPLOYMENT_TARGET="$(sed -n 's/^deployment_target = "\(.*\)"$/\1/p' "$app/Dioxus.toml")"
+[[ -n "$IPHONEOS_DEPLOYMENT_TARGET" ]] || { echo "no deployment_target in $app/Dioxus.toml" >&2; exit 1; }
+export IPHONEOS_DEPLOYMENT_TARGET
 profile="${ROADTRIP_IOS_PROFILE:-$HOME/.config/b2/Roadtrip_Dev.mobileprovision}"
 identity="${ROADTRIP_IOS_IDENTITY:-Apple Development}"
 work="$app/target/ios-device"
@@ -167,6 +169,13 @@ if [[ "$mode" != --install ]]; then
   /usr/libexec/PlistBuddy -c "Set :CFBundleVersion $code" "$plist"
   /usr/libexec/PlistBuddy -c "Delete :MinimumOSVersion" "$plist" 2>/dev/null || true
   /usr/libexec/PlistBuddy -c "Add :MinimumOSVersion string $IPHONEOS_DEPLOYMENT_TARGET" "$plist"
+  # The texts of iOS's questions in each language (I8): ios/<lang>.lproj/InfoPlist.strings.
+  for strings in "$app"/ios/*.lproj/InfoPlist.strings; do
+    lproj="$(basename "$(dirname "$strings")")"
+    mkdir -p "$signed/$lproj"
+    plutil -lint "$strings" >/dev/null
+    cp "$strings" "$signed/$lproj/InfoPlist.strings"
+  done
   cp "$profile" "$signed/embedded.mobileprovision"
   /usr/libexec/PlistBuddy -x -c 'Print :Entitlements' "$work/profile.plist" >"$work/entitlements.plist"
   # Nested code first: iOS refuses an app whose libraries are not signed.
@@ -175,6 +184,7 @@ if [[ "$mode" != --install ]]; then
   codesign --force --sign "$identity" --entitlements "$work/entitlements.plist" "$signed"
   codesign --verify --strict "$signed"
   /usr/libexec/PlistBuddy -c 'Print :MinimumOSVersion' "$plist" | grep -qx "$IPHONEOS_DEPLOYMENT_TARGET"
+  echo "MinimumOSVersion $(/usr/libexec/PlistBuddy -c 'Print :MinimumOSVersion' "$plist"), texts: $(cd "$signed" && ls -d *.lproj | tr '\n' ' ')"
   printf '%s\n' "$label" >"$work/Roadtrip.app.label"
   echo "signed: $signed, $label, $(du -sh "$signed" | cut -f1)"
 fi

@@ -35,9 +35,14 @@ proguard_rules = ["android/proguard-rules.pro"]
 [ios]
 # The ride goes on with the screen locked: the position and the voice (I7).
 background_modes = ["audio", "location"]
+# The oldest device: an iPad on iPadOS 15 (I13). dx 0.7.10 does not write it into the
+# Info.plist: tools/ios-build.sh reads it here and writes MinimumOSVersion.
+deployment_target = "15.0"
 
-# The texts of iOS's questions to the user (the app is in French first).
+# The texts of iOS's questions to the user, in English by default. Each language has its
+# texts in ios/<lang>.lproj/InfoPlist.strings, which tools/ios-build.sh puts into the app
+# (Apple's mechanism: « Localizing Property List Values »).
 [ios.plist]
-NSLocationWhenInUseUsageDescription = "Roadtrip partage ta position avec ton groupe et te guide vers les autres, aussi écran verrouillé pendant le trajet."
-NSMicrophoneUsageDescription = "Roadtrip envoie ta voix à ton groupe et écoute tes commandes vocales."
-NSSpeechRecognitionUsageDescription = "Roadtrip reconnaît tes commandes vocales sur le téléphone, sans rien envoyer à un serveur."
+NSLocationWhenInUseUsageDescription = "Roadtrip shares your position with your group and guides you to the others, also with the screen locked during the ride."
+NSMicrophoneUsageDescription = "Roadtrip sends your voice to your group and listens to your voice commands."
+NSSpeechRecognitionUsageDescription = "Roadtrip recognises your voice commands on the phone, without sending anything to a server."
