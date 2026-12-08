@@ -25,8 +25,10 @@ const APP_NAME: &str = "Roadtrip";
 /// The nickname of a new node.
 const NICKNAME: &str = "roadtrip";
 
-/// The node, started once, at the first call (after the map is on screen).
-static NODE: OnceCell<Result<Local, String>> = OnceCell::const_new();
+/// The node, started at the first call (after the map is on screen). A start that failed
+/// is not kept: the next call starts it again (a cause that passed, such as a full
+/// storage freed, no longer stops the app).
+static NODE: OnceCell<Local> = OnceCell::const_new();
 
 /// The node's folder: `b2` in the app's private storage.
 fn data_dir() -> Result<PathBuf, String> {
@@ -82,11 +84,17 @@ fn check_folder(dir: &Path) -> Result<(), String> {
     std::fs::remove_file(&probe).map_err(cause)
 }
 
-async fn local() -> Result<&'static Local, String> {
-    NODE.get_or_init(|| async { start(Start::app(data_dir()?)).await })
+/// The node of `cell`, started with `start()` when it is not running yet.
+async fn started(
+    cell: &OnceCell<Local>,
+    start_with: impl FnOnce() -> Result<Start, String>,
+) -> Result<&Local, String> {
+    cell.get_or_try_init(|| async { start(start_with()?).await })
         .await
-        .as_ref()
-        .map_err(Clone::clone)
+}
+
+async fn local() -> Result<&'static Local, String> {
+    started(&NODE, || Ok(Start::app(data_dir()?))).await
 }
 
 /// Starts the node the first time, and says who the user is. The app has no access code:
@@ -431,6 +439,28 @@ mod tests {
             .expect("the node must not start");
         assert!(err.contains(&file.path().display().to_string()), "{err}");
         assert!(!err.contains('\n'));
+    }
+
+    /// A8: after a failed start, the next call starts the node once the cause is gone.
+    #[tokio::test]
+    async fn a_failed_start_is_tried_again() {
+        let dir = tempfile::tempdir().unwrap();
+        let blocker = dir.path().join("files");
+        // A file where the app's folder should be: the node's folder cannot be made.
+        std::fs::write(&blocker, b"").unwrap();
+        let cell = OnceCell::new();
+        let at = || {
+            Ok(Start {
+                dir: blocker.join("b2"),
+                listen: None,
+                connect: Vec::new(),
+                internet: false,
+            })
+        };
+        assert!(started(&cell, at).await.is_err());
+        std::fs::remove_file(&blocker).unwrap();
+        let me = me_of(started(&cell, at).await.unwrap()).await.unwrap();
+        assert!(!me.peer_id.is_empty());
     }
 
     /// A13: a node started again on its folder keeps its identity and its groups.

@@ -33,9 +33,11 @@ NodusRetis (`B2System`, `B2Live`) sans copier son code. dx construit toute l'APK
 ### Les modèles des commandes vocales
 
 La bibliothèque Vosk pour Android lit un modèle dans un dossier : le modèle de la langue du
-téléphone est copié une fois depuis les ressources de l'APK vers le stockage privé de
-l'application, au premier usage d'une commande vocale (`StorageService.unpack`), puis
-seulement après une mise à jour. Cela prend environ 50 Mo de stockage par langue et
+téléphone est copié une fois depuis les ressources de l'APK vers le stockage externe propre
+à l'application (`getExternalFilesDir`, où écrit `StorageService.unpack`), au premier usage
+d'une commande vocale, puis seulement après une mise à jour. Android retire le stockage
+propre à l'application, interne et externe, à sa désinstallation (A15 ;
+https://developer.android.com/training/data-storage/app-specific). Cela prend environ 50 Mo de stockage par langue et
 quelques secondes, en arrière-plan : la carte s'affiche avant (A7), et une commande dite
 pendant ce temps reçoit le son « pas prêt ». L'APK avec les deux modèles pèse environ
 120 Mo (modèles 83 Mo, bibliothèques, page) ; la construction écrit sa taille.

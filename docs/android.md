@@ -33,8 +33,11 @@ The Kotlin code is Roadtrip's own, in `apps/roadtrip/android/` (given to dx by
 ### The voice commands' models
 
 The Vosk library for Android reads a model from a folder: the model of the phone's
-language is copied once from the APK's assets into the app's private storage, at the
-first use of a voice command (`StorageService.unpack`), and again only after an update.
+language is copied once from the APK's assets into the app's own external storage
+(`getExternalFilesDir`, where `StorageService.unpack` writes), at the first use of a voice
+command, and again only after an update. Android removes the app's own storage, internal
+and external, when the app is uninstalled (A15;
+https://developer.android.com/training/data-storage/app-specific).
 It takes about 50 MB of storage per language and some seconds, in the background: the
 map shows before (A7), and a voice command said meanwhile gets the earcon « not ready ».
 The APK with both models weighs about 120 MB (models 83 MB, libraries, page); the build
