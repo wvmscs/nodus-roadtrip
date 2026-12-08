@@ -8,7 +8,7 @@
 #
 #   tools/android-build.sh <output folder>
 #
-# Needs: ANDROID_HOME (SDK with build-tools and the NDK 27.2.12479018), a JDK 17
+# Needs: ANDROID_HOME (SDK with the NDK 27.2.12479018; build-tools 35.0.0 installed if missing), a JDK 17
 # (JAVA_HOME), rustup, dx of the version of the lock file, B2_SRC (see tools/with-b2.sh),
 # the whole git history (the version code), and the signing key in the environment:
 # ROADTRIP_KEYSTORE (path), ROADTRIP_KEYSTORE_PASS, ROADTRIP_KEY_ALIAS.
@@ -25,12 +25,19 @@ app="$root/apps/roadtrip"
 ndk="$ANDROID_HOME/ndk/27.2.12479018"
 [[ -d "$ndk/toolchains" ]] || { echo "NDK 27.2.12479018 missing: sdkmanager --install \"ndk;27.2.12479018\"" >&2; exit 1; }
 export ANDROID_NDK_HOME="$ndk" NDK_HOME="$ndk"
-bt="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -n 1)"
+# The build-tools of zipalign and apksigner: zipalign knows 16 KB pages (-P) from 35.0.0.
+# Missing, they are installed in the SDK by its sdkmanager, as the Android Gradle plugin
+# does for the parts it needs.
+bt="$ANDROID_HOME/build-tools/35.0.0"
+if [[ ! -x "$bt/zipalign" ]]; then
+  sdkmanager="$(ls "$ANDROID_HOME"/cmdline-tools/*/bin/sdkmanager 2>/dev/null | sort -V | tail -n 1)"
+  [[ -n "$sdkmanager" ]] || { echo "build-tools 35.0.0 missing and no sdkmanager in $ANDROID_HOME/cmdline-tools" >&2; exit 1; }
+  echo "installing build-tools 35.0.0 with $sdkmanager"
+  "$sdkmanager" --sdk_root="$ANDROID_HOME" --install "build-tools;35.0.0"
+fi
 llvm="$ndk/toolchains/llvm/prebuilt/linux-x86_64/bin"
-# The tools of the checks of A12, before the long build: zipalign knows 16 KB pages (-P)
-# from build-tools 35.
-"$bt/zipalign" -h 2>&1 | grep -q -- "-P" \
-  || { echo "$bt/zipalign has no option -P: sdkmanager --install \"build-tools;35.0.0\"" >&2; exit 1; }
+# The tools of the checks of A12, before the long build.
+"$bt/zipalign" -h 2>&1 | grep -q -- "-P" || { echo "$bt/zipalign has no option -P" >&2; exit 1; }
 [[ -x "$llvm/llvm-readelf" ]] || { echo "no llvm-readelf in the NDK" >&2; exit 1; }
 
 # dx of the lock file's dioxus.

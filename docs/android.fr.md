@@ -92,6 +92,7 @@ Chaque exigence a un contrôle.
 | Dépendances Rust | celles du verrou | `apps/roadtrip/Cargo.lock` (`--locked`) | |
 | dioxus, dioxus-cli | 0.7.10 (le verrou) ; dx 0.7.10 | `apps/roadtrip/Cargo.lock`, `tools/android-build.sh` (vérifie dx de la version du verrou) | https://dioxuslabs.com/learn/0.7/ |
 | Projet Android de dx (plugin Gradle Android, Kotlin, Gradle) | 8.7.0, 2.0.20, 9.1.0 | fait par dioxus-cli 0.7.10 | https://developer.android.com/build/releases/past-releases/agp-8-7-0-release-notes : Gradle 8.9 ou plus, JDK 17, niveau d'API 35 au plus |
+| build-tools Android (zipalign, apksigner) | 35.0.0 (la première avec `zipalign -P`) | `tools/android-build.sh` (installées par le sdkmanager du SDK si absentes) | https://developer.android.com/tools/releases/build-tools |
 | NDK Android | 27.2.12479018 (r27c) | `tools/android-build.sh` | https://developer.android.com/ndk/downloads/revision_history |
 | Vosk pour Android | `com.alphacephei:vosk-android` 0.3.75, avec JNA 5.18.1 (Apache-2.0) | dépendance Gradle de `android/` | https://alphacephei.com/vosk/android ; ses `.so` sont alignées sur 16 Ko (A12) |
 | Modèles Vosk | small-fr-0.22 (zip 42 Mo), small-en-us-0.15 (zip 41 Mo), depuis https://alphacephei.com/vosk/models | `tools/vosk-models.py`, avec la SHA-256 de chaque zip, vérifiée à chaque usage | Les mêmes fichiers de modèle que le web ; le web les reçoit en `.tar.gz` (vosk-browser), Android dans les ressources de l'APK |

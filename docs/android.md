@@ -92,6 +92,7 @@ Each requirement has a check.
 | Rust dependencies | as locked | `apps/roadtrip/Cargo.lock` (`--locked`) | |
 | dioxus, dioxus-cli | 0.7.10 (the lock file); dx 0.7.10 | `apps/roadtrip/Cargo.lock`, `tools/android-build.sh` (checks dx of the lock file's version) | https://dioxuslabs.com/learn/0.7/ |
 | Android project of dx (Android Gradle plugin, Kotlin, Gradle) | 8.7.0, 2.0.20, 9.1.0 | made by dioxus-cli 0.7.10 | https://developer.android.com/build/releases/past-releases/agp-8-7-0-release-notes : Gradle 8.9 or later, JDK 17, API level 35 at most |
+| Android build-tools (zipalign, apksigner) | 35.0.0 (first with `zipalign -P`) | `tools/android-build.sh` (installed by the SDK's sdkmanager if missing) | https://developer.android.com/tools/releases/build-tools |
 | Android NDK | 27.2.12479018 (r27c) | `tools/android-build.sh` | https://developer.android.com/ndk/downloads/revision_history |
 | Vosk for Android | `com.alphacephei:vosk-android` 0.3.75, with JNA 5.18.1 (Apache-2.0) | `android/` Gradle dependency | https://alphacephei.com/vosk/android ; its `.so` files are aligned on 16 KB (A12) |
 | Vosk models | small-fr-0.22 (zip 42 MB), small-en-us-0.15 (zip 41 MB), from https://alphacephei.com/vosk/models | `tools/vosk-models.py`, with the SHA-256 of each zip, checked at each use | The same model files as the web; the web gets them as `.tar.gz` (vosk-browser), Android in the APK's assets |
