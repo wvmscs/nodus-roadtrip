@@ -79,7 +79,7 @@ Chaque exigence a un contrôle.
 | A9 | Le trajet continue écran verrouillé (position et voix). | Téléphone : écran verrouillé 5 min en roulant ; l'autre motard voit encore la position et entend la voix. |
 | A10 | Les boutons du casque arrivent à l'application (parler, commande vocale). | Téléphone, avec un casque Bluetooth. |
 | A11 | La voix du téléphone lit les textes en roulant. | Téléphone. |
-| A12 | Une seule APK pour les téléphones (arm64-v8a) et les émulateurs (x86_64), qui se charge sur les téléphones à pages de 16 Ko. | Construction : la bibliothèque Rust est liée avec `-z max-page-size=16384` (le NDK r27 n'aligne pas sur 16 Ko par défaut ; r28 le fait). `tools/android-build.sh` liste ensuite `lib/arm64-v8a` et `lib/x86_64` dans l'APK, vérifie que chaque `.so` a des segments LOAD alignés sur 16 Ko (`readelf -l`), et que l'APK les garde alignées sur 16 Ko (`zipalign -c -P 16 -v 4`). |
+| A12 | Une seule APK pour les téléphones (arm64-v8a) et les émulateurs (x86_64), qui se charge sur les téléphones à pages de 16 Ko. | Construction : la bibliothèque Rust est liée avec `-z max-page-size=16384` (le NDK r27 n'aligne pas sur 16 Ko par défaut ; r28 le fait). Le projet Gradle ne garde que ces deux ABI (`ndk.abiFilters`). `tools/android-build.sh` liste ensuite `lib/arm64-v8a` et `lib/x86_64` dans l'APK, refuse toute autre ABI, vérifie que chaque `.so` a des segments LOAD alignés sur 16 Ko (`readelf -l`), et que l'APK les garde alignées sur 16 Ko (`zipalign -c -P 16 -v 4`). |
 | A13 | Une mise à jour garde l'identité et les groupes du nœud. | Groupe natif : un nœud redémarré sur son dossier a la même identité et les mêmes groupes. Android garde le stockage de l'application lors d'une mise à jour signée avec la même clé (section 2). |
 | A14 | Une autorisation refusée (position ou micro) donne une ligne qui dit ce qui ne marche pas ; le reste marche. | Téléphone : refuser chaque autorisation tour à tour. |
 | A15 | La désinstallation ne laisse rien du motard sur le téléphone : identité, groupes, régions de carte, journal de métrologie. | Téléphone : après désinstallation, les dossiers de l'application ont disparu (Android efface le stockage privé de l'application ; section 2). Code : rien n'est écrit hors du stockage privé de l'application. |
@@ -113,6 +113,7 @@ Les fonctions d'Android utilisées, et la page qui justifie chacune :
 | Boutons du casque : `MediaSession` | `android/MainActivity.kt` | https://developer.android.com/media/legacy/media-buttons |
 | `versionCode` qui monte à chaque version ; même clé de signature pour une mise à jour (A13) | `tools/android-build.sh` | https://developer.android.com/studio/publish/versioning ; https://developer.android.com/studio/publish/app-signing |
 | Stockage privé effacé à la désinstallation (A15) | — | https://developer.android.com/training/data-storage/app-specific |
+| Seulement les ABI arm64-v8a et x86_64 (A12) | `tools/android-build.sh` (`ndk { abiFilters }` dans le projet Gradle) | https://developer.android.com/ndk/guides/abis#gc |
 | Pages de 16 Ko (A12) | `tools/android-build.sh` | https://developer.android.com/guide/practices/page-sizes |
 
 ## 3. Parcours

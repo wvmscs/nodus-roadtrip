@@ -79,7 +79,7 @@ Each requirement has a check.
 | A9 | The ride goes on with the screen locked (position and voice). | Phone: screen locked 5 min while riding; the other rider still sees the position and hears the voice. |
 | A10 | The headset buttons reach the app (talk, voice command). | Phone, with a Bluetooth headset. |
 | A11 | The phone's voice reads the texts while riding. | Phone. |
-| A12 | One APK for phones (arm64-v8a) and emulators (x86_64), loadable on phones with 16 KB pages. | Build: the Rust library is linked with `-z max-page-size=16384` (the NDK r27 does not align on 16 KB by default; r28 does). `tools/android-build.sh` then lists `lib/arm64-v8a` and `lib/x86_64` in the APK, checks that each `.so` has LOAD segments aligned on 16 KB (`readelf -l`), and that the APK keeps them aligned on 16 KB (`zipalign -c -P 16 -v 4`). |
+| A12 | One APK for phones (arm64-v8a) and emulators (x86_64), loadable on phones with 16 KB pages. | Build: the Rust library is linked with `-z max-page-size=16384` (the NDK r27 does not align on 16 KB by default; r28 does). The Gradle project keeps only these two ABIs (`ndk.abiFilters`). `tools/android-build.sh` then lists `lib/arm64-v8a` and `lib/x86_64` in the APK, refuses any other ABI in it, checks that each `.so` has LOAD segments aligned on 16 KB (`readelf -l`), and that the APK keeps them aligned on 16 KB (`zipalign -c -P 16 -v 4`). |
 | A13 | An update keeps the node's identity and groups. | Native group: a node started again on its folder has the same identity and groups. Android keeps the app's storage on an update signed with the same key (section 2). |
 | A14 | A refused permission (position or microphone) gives one line that says what does not work; the rest works. | Phone: refuse each permission in turn. |
 | A15 | Uninstalling leaves nothing of the rider on the phone: identity, groups, map regions, metrology log. | Phone: after uninstalling, the app's folders are gone (Android deletes the app's private storage; section 2). Code: nothing is written outside the app's private storage. |
@@ -113,6 +113,7 @@ The Android functions used, and the page that justifies each:
 | Headset buttons: `MediaSession` | `android/MainActivity.kt` | https://developer.android.com/media/legacy/media-buttons |
 | `versionCode` that grows with each version; same signing key for an update (A13) | `tools/android-build.sh` | https://developer.android.com/studio/publish/versioning ; https://developer.android.com/studio/publish/app-signing |
 | Private storage deleted at uninstall (A15) | — | https://developer.android.com/training/data-storage/app-specific |
+| Only the ABIs arm64-v8a and x86_64 (A12) | `tools/android-build.sh` (`ndk { abiFilters }` in the Gradle project) | https://developer.android.com/ndk/guides/abis#gc |
 | Pages of 16 KB (A12) | `tools/android-build.sh` | https://developer.android.com/guide/practices/page-sizes |
 
 ## 3. Path

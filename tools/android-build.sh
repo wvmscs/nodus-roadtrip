@@ -89,18 +89,25 @@ python3 "$root/tools/vosk-models.py" "${ROADTRIP_CACHE:-${XDG_CACHE_HOME:-$HOME/
 
 echo "== APK"
 # dx writes versionCode 1 and the crate's version: the version of this build goes into its
-# Gradle project, which then makes the release APK (signed below, not by Gradle).
+# Gradle project, which then makes the release APK (signed below, not by Gradle). The APK
+# keeps only the two ABIs of A12 (ndk.abiFilters): the JNA library brings others.
+abis='ndk { abiFilters += listOf("arm64-v8a", "x86_64") }'
 sed -i -E \
   -e "s/versionCode = [0-9]+/versionCode = $code/" \
   -e "s|versionName = \"[^\"]*\"|versionName = \"$label\"|" \
+  -e '/abiFilters/d' \
+  -e "/versionName = /a\\        $abis" \
   "$gradle/app/build.gradle.kts"
-grep -E "applicationId|versionCode|versionName|minSdk|targetSdk" "$gradle/app/build.gradle.kts"
+grep -E "applicationId|versionCode|versionName|minSdk|targetSdk|abiFilters" "$gradle/app/build.gradle.kts"
 (cd "$gradle" && ./gradlew --quiet assembleRelease)
 unsigned="$(find "$gradle/app/build/outputs/apk/release" -name '*.apk' -print -quit)"
 [[ -n "$unsigned" ]] || { echo "no release APK" >&2; exit 1; }
 
 echo "== checks (A12)"
 fail=0
+# Only arm64-v8a and x86_64 in the APK, whatever the Gradle settings say.
+other="$(unzip -Z1 "$unsigned" | awk -F/ '$1 == "lib" && $2 != "arm64-v8a" && $2 != "x86_64" { print $2 }' | sort -u | tr '\n' ' ')"
+[[ -z "$other" ]] || { echo "FAILED: other ABIs in the APK: $other" >&2; fail=1; }
 for abi in arm64-v8a x86_64; do
   so="$(unzip -Z1 "$unsigned" | grep "^lib/$abi/" || true)"
   [[ -n "$so" ]] || { echo "FAILED: no lib/$abi in the APK" >&2; fail=1; continue; }
