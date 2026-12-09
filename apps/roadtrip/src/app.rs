@@ -1194,10 +1194,31 @@ fn MapPanel(lang: Lang, trip: Signal<Trip>) -> Element {
             }
         }
     };
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(not(any(target_arch = "wasm32", target_os = "ios", roadtrip_check_ios)))]
     let chooser = rsx! {
             crate::map_download::MapDownload { lang, trip }
         div { id: "map", class: "map" }
+    };
+    // iOS: Apple's map over the area (docs/ios.md, I16 to I21).
+    #[cfg(any(target_os = "ios", roadtrip_check_ios))]
+    let chooser = {
+        let mut failure = use_signal(|| None::<String>);
+        rsx! {
+            if let Some(e) = failure() {
+                p { class: "error", "{e}" }
+            }
+            div {
+                id: "map",
+                class: "map",
+                onmounted: move |_| {
+                    spawn(async move {
+                        if let Err(e) = map::follow("map").await {
+                            failure.set(Some(e));
+                        }
+                    });
+                },
+            }
+        }
     };
     rsx! {
         section { class: "map-panel", {chooser} }

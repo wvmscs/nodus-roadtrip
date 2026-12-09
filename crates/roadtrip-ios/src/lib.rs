@@ -26,6 +26,10 @@ mod headset;
 #[cfg(target_os = "ios")]
 mod location;
 #[cfg(target_os = "ios")]
+mod map;
+#[cfg_attr(not(target_os = "ios"), allow(dead_code))]
+mod pins;
+#[cfg(target_os = "ios")]
 mod speech;
 #[cfg(target_os = "ios")]
 mod voice;
@@ -37,6 +41,8 @@ pub mod reason {
     pub const LOCATION_REFUSED: &str = "location-refused";
     /// The city typed was not found (or the geocoder could not be reached).
     pub const PLACE_NOT_FOUND: &str = "place-not-found";
+    /// The web view of dioxus is not found: no map (docs/ios.md, I21).
+    pub const WEB_VIEW_NOT_FOUND: &str = "web-view-not-found";
     pub const MICROPHONE_REFUSED: &str = "microphone-refused";
     pub const SPEECH_REFUSED: &str = "speech-refused";
     /// The phone cannot recognise the language on the device (I12).

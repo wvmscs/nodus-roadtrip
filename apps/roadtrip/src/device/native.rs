@@ -188,6 +188,7 @@ fn refusal(why: &str) -> String {
         "speech-refused" => t.speech_refused.into(),
         "speech-unavailable" => t.speech_unavailable.into(),
         "place-not-found" => t.map_place_not_found.into(),
+        "web-view-not-found" => t.map_web_view_missing.into(),
         other => other.into(),
     }
 }
@@ -251,6 +252,7 @@ pub mod map {
 
     /// Opens a map kept by the app (docs/map-download.md): the web view reads it from the
     /// app's handler `maps/<file>`, with the attribution of its source (M10).
+    #[cfg(not(any(target_os = "ios", roadtrip_check_ios)))]
     pub async fn open_kept(container: &str, file: &str, attribution: &str) -> Result<(), String> {
         run(format!(
             "return await roadtripMap.openUrl({}, {}, {});",
@@ -264,14 +266,55 @@ pub mod map {
 
     pub use crate::device::view::{Place, View};
 
+    /// On iOS the map is Apple's (docs/ios.md, I16): a native view over the page's map
+    /// area; elsewhere, `map.js` in the web view.
+    pub const APPLE: bool = cfg!(any(target_os = "ios", roadtrip_check_ios));
+
     pub fn show(view: &View) {
         if let Ok(json) = serde_json::to_string(view) {
-            document::eval(&format!("roadtripMap.show({});", quoted(&json)));
+            if APPLE {
+                bridge::call("mapShow", &[&json]);
+            } else {
+                document::eval(&format!("roadtripMap.show({});", quoted(&json)));
+            }
         }
     }
 
     pub fn close() {
-        document::eval("roadtripMap.close();");
+        if APPLE {
+            document::eval("window.roadtripArea && window.roadtripArea.disconnect();");
+            bridge::call("mapClose", &[]);
+        } else {
+            document::eval("roadtripMap.close();");
+        }
+    }
+
+    /// Puts Apple's map over the element `container` and keeps it there (I18): the page
+    /// sends the element's rectangle and its scroll when the element changes size and when
+    /// the window does (rotation, keyboard). Returns when the map cannot be shown, with
+    /// the reason (I21); otherwise runs until the screen closes.
+    #[cfg(any(target_os = "ios", roadtrip_check_ios))]
+    pub async fn follow(container: &str) -> Result<(), String> {
+        let mut area = document::eval(&format!(
+            "const el = document.getElementById({});
+             if (!el) {{ return; }}
+             const send = () => {{
+                 const r = el.getBoundingClientRect();
+                 dioxus.send([r.left, r.top, r.width, r.height, window.scrollX, window.scrollY]);
+             }};
+             const seen = new ResizeObserver(send);
+             seen.observe(el);
+             window.addEventListener('resize', send);
+             window.roadtripArea = {{ disconnect() {{ seen.disconnect(); window.removeEventListener('resize', send); }} }};
+             send();
+             await new Promise(() => {{}});",
+            quoted(container)
+        ));
+        while let Ok(at) = area.recv::<[f64; 6]>().await {
+            let at = at.map(|v| v.to_string()).join(",");
+            super::ask("mapOpen", &[&at]).await?;
+        }
+        Ok(())
     }
 }
 
@@ -774,6 +817,8 @@ mod ios_bridge {
                 roadtrip_ios::earcon(tones);
             }
             "headset" => roadtrip_ios::headset(),
+            "mapShow" => roadtrip_ios::map_show(arg(args, 0)),
+            "mapClose" => roadtrip_ios::map_close(),
             _ => {}
         }
     }
@@ -787,6 +832,13 @@ mod ios_bridge {
             "micPrepare" => roadtrip_ios::mic_prepare(),
             "micOpen" => roadtrip_ios::mic_open(),
             "geocode" => roadtrip_ios::geocode(arg(args, 0)),
+            "mapOpen" => {
+                let mut area = [0.0; 6];
+                for (slot, v) in area.iter_mut().zip(arg(args, 0).split(',')) {
+                    *slot = v.parse().unwrap_or_default();
+                }
+                roadtrip_ios::map_open(area)
+            }
             "commandsPrepare" => roadtrip_ios::commands_prepare(&speech_tag(arg(args, 0))),
             "commandsListen" => {
                 let grammar: Vec<String> = serde_json::from_str(arg(args, 1)).unwrap_or_default();

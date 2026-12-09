@@ -15,7 +15,7 @@ use objc2::MainThreadMarker;
 use crate::headset as buttons;
 use crate::Events;
 #[cfg(target_os = "ios")]
-use crate::{audio, location, speech, voice};
+use crate::{audio, location, map, speech, voice};
 
 static EVENTS: OnceLock<Box<dyn Events>> = OnceLock::new();
 
@@ -170,4 +170,30 @@ pub fn commands_listen(tag: &str, sentences: Vec<String>, max_ms: u32) -> String
         on_main(move |mtm| speech::listen(mtm, &tag, sentences, max_ms));
     }
     started()
+}
+
+/// Puts Apple's map over the page's map area (docs/ios.md, I18): `area` = left, top,
+/// width, height of the area in the page, then the page's scroll x and y. Answers
+/// `mapOpen` (empty, or a reason); called again, it moves the map.
+#[cfg_attr(not(target_os = "ios"), allow(unused_variables))]
+pub fn map_open(area: [f64; 6]) -> String {
+    #[cfg(target_os = "ios")]
+    on_main(move |mtm| answer("mapOpen", map::open(mtm, area).map(|()| String::new())));
+    started()
+}
+
+/// Shows the app's `View` (JSON) on Apple's map (I17).
+#[cfg_attr(not(target_os = "ios"), allow(unused_variables))]
+pub fn map_show(view: &str) {
+    #[cfg(target_os = "ios")]
+    {
+        let view = view.to_string();
+        on_main(move |_| map::show(&view));
+    }
+}
+
+/// Takes Apple's map away.
+pub fn map_close() {
+    #[cfg(target_os = "ios")]
+    on_main(|_| map::close());
 }

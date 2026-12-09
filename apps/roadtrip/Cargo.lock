@@ -580,6 +580,7 @@ dependencies = [
 [[package]]
 name = "b2-app-core"
 version = "0.33.0"
+source = "git+https://github.com/wvmscs/nodus-retis?rev=3ab31c52ebd674a6199e7d92b311d977618822f1#3ab31c52ebd674a6199e7d92b311d977618822f1"
 dependencies = [
  "b2-guard",
  "base64 0.22.1",
@@ -591,6 +592,7 @@ dependencies = [
 [[package]]
 name = "b2-app-node"
 version = "0.33.0"
+source = "git+https://github.com/wvmscs/nodus-retis?rev=3ab31c52ebd674a6199e7d92b311d977618822f1#3ab31c52ebd674a6199e7d92b311d977618822f1"
 dependencies = [
  "argon2",
  "b2-app-core",
@@ -615,6 +617,7 @@ dependencies = [
 [[package]]
 name = "b2-blossom"
 version = "0.33.0"
+source = "git+https://github.com/wvmscs/nodus-retis?rev=3ab31c52ebd674a6199e7d92b311d977618822f1#3ab31c52ebd674a6199e7d92b311d977618822f1"
 dependencies = [
  "b2-node",
  "b2-version",
@@ -633,6 +636,7 @@ dependencies = [
 [[package]]
 name = "b2-crypto"
 version = "0.33.0"
+source = "git+https://github.com/wvmscs/nodus-retis?rev=3ab31c52ebd674a6199e7d92b311d977618822f1#3ab31c52ebd674a6199e7d92b311d977618822f1"
 dependencies = [
  "aes-gcm 0.10.3",
  "argon2",
@@ -653,6 +657,7 @@ dependencies = [
 [[package]]
 name = "b2-geohash"
 version = "0.33.0"
+source = "git+https://github.com/wvmscs/nodus-retis?rev=3ab31c52ebd674a6199e7d92b311d977618822f1#3ab31c52ebd674a6199e7d92b311d977618822f1"
 dependencies = [
  "b2-lists",
  "b2-node",
@@ -683,6 +688,7 @@ dependencies = [
 [[package]]
 name = "b2-groups"
 version = "0.33.0"
+source = "git+https://github.com/wvmscs/nodus-retis?rev=3ab31c52ebd674a6199e7d92b311d977618822f1#3ab31c52ebd674a6199e7d92b311d977618822f1"
 dependencies = [
  "b2-crypto",
  "b2-nip29",
@@ -698,6 +704,7 @@ dependencies = [
 [[package]]
 name = "b2-guard"
 version = "0.33.0"
+source = "git+https://github.com/wvmscs/nodus-retis?rev=3ab31c52ebd674a6199e7d92b311d977618822f1#3ab31c52ebd674a6199e7d92b311d977618822f1"
 dependencies = [
  "regex",
  "schemars 1.2.3",
@@ -709,6 +716,7 @@ dependencies = [
 [[package]]
 name = "b2-internet"
 version = "0.33.0"
+source = "git+https://github.com/wvmscs/nodus-retis?rev=3ab31c52ebd674a6199e7d92b311d977618822f1#3ab31c52ebd674a6199e7d92b311d977618822f1"
 dependencies = [
  "b2-blossom",
  "b2-geohash",
@@ -730,6 +738,7 @@ dependencies = [
 [[package]]
 name = "b2-listen"
 version = "0.33.0"
+source = "git+https://github.com/wvmscs/nodus-retis?rev=3ab31c52ebd674a6199e7d92b311d977618822f1#3ab31c52ebd674a6199e7d92b311d977618822f1"
 dependencies = [
  "if-addrs",
  "tokio",
@@ -739,6 +748,7 @@ dependencies = [
 [[package]]
 name = "b2-lists"
 version = "0.33.0"
+source = "git+https://github.com/wvmscs/nodus-retis?rev=3ab31c52ebd674a6199e7d92b311d977618822f1#3ab31c52ebd674a6199e7d92b311d977618822f1"
 dependencies = [
  "b2-node",
  "b2-transport-nostr",
@@ -754,6 +764,7 @@ dependencies = [
 [[package]]
 name = "b2-mcp"
 version = "0.33.0"
+source = "git+https://github.com/wvmscs/nodus-retis?rev=3ab31c52ebd674a6199e7d92b311d977618822f1#3ab31c52ebd674a6199e7d92b311d977618822f1"
 dependencies = [
  "b2-node",
  "b2-version",
@@ -767,6 +778,7 @@ dependencies = [
 [[package]]
 name = "b2-media"
 version = "0.33.0"
+source = "git+https://github.com/wvmscs/nodus-retis?rev=3ab31c52ebd674a6199e7d92b311d977618822f1#3ab31c52ebd674a6199e7d92b311d977618822f1"
 dependencies = [
  "b2-crypto",
  "b2-proto",
@@ -783,6 +795,7 @@ dependencies = [
 [[package]]
 name = "b2-mesh"
 version = "0.33.0"
+source = "git+https://github.com/wvmscs/nodus-retis?rev=3ab31c52ebd674a6199e7d92b311d977618822f1#3ab31c52ebd674a6199e7d92b311d977618822f1"
 dependencies = [
  "b2-proto",
 ]
@@ -790,6 +803,7 @@ dependencies = [
 [[package]]
 name = "b2-nip29"
 version = "0.33.0"
+source = "git+https://github.com/wvmscs/nodus-retis?rev=3ab31c52ebd674a6199e7d92b311d977618822f1#3ab31c52ebd674a6199e7d92b311d977618822f1"
 dependencies = [
  "nostr",
  "thiserror 2.0.21",
@@ -798,6 +812,7 @@ dependencies = [
 [[package]]
 name = "b2-node"
 version = "0.33.0"
+source = "git+https://github.com/wvmscs/nodus-retis?rev=3ab31c52ebd674a6199e7d92b311d977618822f1#3ab31c52ebd674a6199e7d92b311d977618822f1"
 dependencies = [
  "argon2",
  "axum",
@@ -838,6 +853,7 @@ dependencies = [
 [[package]]
 name = "b2-power"
 version = "0.33.0"
+source = "git+https://github.com/wvmscs/nodus-retis?rev=3ab31c52ebd674a6199e7d92b311d977618822f1#3ab31c52ebd674a6199e7d92b311d977618822f1"
 dependencies = [
  "schemars 1.2.3",
  "serde",
@@ -847,6 +863,7 @@ dependencies = [
 [[package]]
 name = "b2-proto"
 version = "0.33.0"
+source = "git+https://github.com/wvmscs/nodus-retis?rev=3ab31c52ebd674a6199e7d92b311d977618822f1#3ab31c52ebd674a6199e7d92b311d977618822f1"
 dependencies = [
  "flate2",
  "miniz_oxide 0.9.1",
@@ -858,6 +875,7 @@ dependencies = [
 [[package]]
 name = "b2-store"
 version = "0.33.0"
+source = "git+https://github.com/wvmscs/nodus-retis?rev=3ab31c52ebd674a6199e7d92b311d977618822f1#3ab31c52ebd674a6199e7d92b311d977618822f1"
 dependencies = [
  "b2-crypto",
  "b2-proto",
@@ -869,6 +887,7 @@ dependencies = [
 [[package]]
 name = "b2-transport"
 version = "0.33.0"
+source = "git+https://github.com/wvmscs/nodus-retis?rev=3ab31c52ebd674a6199e7d92b311d977618822f1#3ab31c52ebd674a6199e7d92b311d977618822f1"
 dependencies = [
  "b2-mesh",
  "b2-proto",
@@ -880,6 +899,7 @@ dependencies = [
 [[package]]
 name = "b2-transport-direct"
 version = "0.33.0"
+source = "git+https://github.com/wvmscs/nodus-retis?rev=3ab31c52ebd674a6199e7d92b311d977618822f1#3ab31c52ebd674a6199e7d92b311d977618822f1"
 dependencies = [
  "arti-client",
  "b2-listen",
@@ -902,6 +922,7 @@ dependencies = [
 [[package]]
 name = "b2-transport-nostr"
 version = "0.33.0"
+source = "git+https://github.com/wvmscs/nodus-retis?rev=3ab31c52ebd674a6199e7d92b311d977618822f1#3ab31c52ebd674a6199e7d92b311d977618822f1"
 dependencies = [
  "async-wsocket",
  "b2-transport",
@@ -919,6 +940,7 @@ dependencies = [
 [[package]]
 name = "b2-version"
 version = "0.33.0"
+source = "git+https://github.com/wvmscs/nodus-retis?rev=3ab31c52ebd674a6199e7d92b311d977618822f1#3ab31c52ebd674a6199e7d92b311d977618822f1"
 
 [[package]]
 name = "base16ct"
@@ -5987,6 +6009,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "objc2-cloud-kit"
+version = "0.3.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "73ad74d880bb43877038da939b7427bba67e9dd42004a18b809ba7d87cee241c"
+dependencies = [
+ "bitflags 2.13.2",
+ "objc2",
+ "objc2-foundation",
+]
+
+[[package]]
 name = "objc2-contacts"
 version = "0.3.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -6019,13 +6052,25 @@ dependencies = [
 ]
 
 [[package]]
+name = "objc2-core-data"
+version = "0.3.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "0b402a653efbb5e82ce4df10683b6b28027616a2715e90009947d50b8dd298fa"
+dependencies = [
+ "objc2",
+ "objc2-foundation",
+]
+
+[[package]]
 name = "objc2-core-foundation"
 version = "0.3.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "2a180dd8642fa45cdb7dd721cd4c11b1cadd4929ce112ebd8b9f5803cc79d536"
 dependencies = [
  "bitflags 2.13.2",
+ "block2",
  "dispatch2",
+ "libc",
  "objc2",
 ]
 
@@ -6040,6 +6085,16 @@ dependencies = [
  "objc2",
  "objc2-core-foundation",
  "objc2-io-surface",
+]
+
+[[package]]
+name = "objc2-core-image"
+version = "0.3.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "e5d563b38d2b97209f8e861173de434bd0214cf020e3423a52624cd1d989f006"
+dependencies = [
+ "objc2",
+ "objc2-foundation",
 ]
 
 [[package]]
@@ -6067,6 +6122,18 @@ dependencies = [
  "objc2-core-audio-types",
  "objc2-core-foundation",
  "objc2-core-video",
+]
+
+[[package]]
+name = "objc2-core-text"
+version = "0.3.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "0cde0dfb48d25d2b4862161a4d5fcc0e3c24367869ad306b0c9ec0073bfed92d"
+dependencies = [
+ "bitflags 2.13.2",
+ "objc2",
+ "objc2-core-foundation",
+ "objc2-core-graphics",
 ]
 
 [[package]]
@@ -6132,6 +6199,24 @@ dependencies = [
 ]
 
 [[package]]
+name = "objc2-map-kit"
+version = "0.3.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "579edede1c244621cd8229b70ea6e20e6ec3bab5a74afdfd494b446b681e1e64"
+dependencies = [
+ "bitflags 2.13.2",
+ "block2",
+ "dispatch2",
+ "objc2",
+ "objc2-app-kit",
+ "objc2-contacts",
+ "objc2-core-foundation",
+ "objc2-core-graphics",
+ "objc2-core-location",
+ "objc2-foundation",
+]
+
+[[package]]
 name = "objc2-media-player"
 version = "0.3.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -6142,6 +6227,18 @@ dependencies = [
  "objc2",
  "objc2-app-kit",
  "objc2-av-foundation",
+ "objc2-core-foundation",
+ "objc2-foundation",
+]
+
+[[package]]
+name = "objc2-quartz-core"
+version = "0.3.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "96c1358452b371bf9f104e21ec536d37a650eb10f7ee379fff67d2e08d537f1f"
+dependencies = [
+ "bitflags 2.13.2",
+ "objc2",
  "objc2-core-foundation",
  "objc2-foundation",
 ]
@@ -6166,8 +6263,27 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d87d638e33c06f577498cbcc50491496a3ed4246998a7fbba7ccb98b1e7eab22"
 dependencies = [
  "bitflags 2.13.2",
+ "block2",
  "objc2",
+ "objc2-cloud-kit",
+ "objc2-core-data",
  "objc2-core-foundation",
+ "objc2-core-graphics",
+ "objc2-core-image",
+ "objc2-core-location",
+ "objc2-core-text",
+ "objc2-foundation",
+ "objc2-quartz-core",
+ "objc2-user-notifications",
+]
+
+[[package]]
+name = "objc2-user-notifications"
+version = "0.3.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "9df9128cbbfef73cda168416ccf7f837b62737d748333bfe9ab71c245d76613e"
+dependencies = [
+ "objc2",
  "objc2-foundation",
 ]
 
@@ -7634,10 +7750,13 @@ dependencies = [
  "objc2",
  "objc2-avf-audio",
  "objc2-core-audio-types",
+ "objc2-core-foundation",
  "objc2-core-location",
  "objc2-foundation",
+ "objc2-map-kit",
  "objc2-media-player",
  "objc2-speech",
+ "objc2-ui-kit",
  "roadtrip-core",
  "serde_json",
 ]
