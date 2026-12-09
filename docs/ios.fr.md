@@ -23,7 +23,7 @@ frameworks d'Apple qui font le travail, appelés depuis Rust par `objc2`, comme
 | --- | --- | --- |
 | Nœud B2 | le nœud propre de l'appli, `b2_app_node::start` | le même |
 | Écoute | aucune | aucune |
-| Carte (`map.js`, MapLibre, PMTiles) | dans la vue web, par `document::eval` | la même, dans la vue web d'iOS (WKWebView) |
+| Carte | `map.js` (MapLibre, PMTiles) dans la vue web, par `document::eval` ; la zone téléchargée dans l'appli ([`map-download.fr.md`](map-download.fr.md)) | la carte d'Apple (MapKit, `MKMapView`), en ligne, posée sur la zone de carte de la vue web (section 1, I16 à I19) |
 | Services du téléphone | le Kotlin de Roadtrip (`android/MainActivity.kt`), par JNI | la crate de Roadtrip `crates/roadtrip-ios` (Rust, `objc2`), appelée directement |
 | Position | `LocationManager`, fournisseur GPS | `CLLocationManager` (Core Location) |
 | Prise de voix | `AudioRecord` et `MediaCodec` (encodeur AAC-LC) | `AVAudioEngine` (entrée) et `AVAudioConverter` (encodeur AAC-LC) |
@@ -83,6 +83,10 @@ lié). « iPhone » est un contrôle sur un iPhone, par Internet.
 | I13 | L'appli marche sur iOS 15 et plus récent (l'appareil le plus ancien : un iPad sous iPadOS 15). | Construction : `deployment_target = "15.0"` dans `Dioxus.toml`, seul endroit ; dx 0.7.10 ne s'en sert que pour les widgets, donc `tools/ios-build.sh` l'écrit en `MinimumOSVersion` dans l'`Info.plist` de l'appli, le vérifie et l'affiche. Code : chaque fonction d'Apple utilisée est dans le tableau de la section 2 avec la première version d'iOS qui l'a, toutes 15 ou plus anciennes (d'après les pages d'Apple) ; `objc2` envoie les messages à l'exécution, donc ni le compilateur ni le contrôle Apple ne voient un appel plus récent. iPad sous iPadOS 15. |
 | I14 | Le code des services compile pour iOS sans avertissement. | Contrôle Apple. |
 | I15 | La désinstallation ne laisse rien du motard sur le téléphone. | iPhone (comme A15) : iOS efface le conteneur de l'appli. |
+| I16 | La carte à l'arrêt est la carte d'Apple (MapKit, `MKMapView`), en ligne ; rien n'est téléchargé. Sans réseau, MapKit montre ce qu'il a gardé, ou une grille vide ; le reste de l'appli marche. Apple voit les zones affichées : sur iOS, cela remplace les points 2 et 3 du § 6.10 de la conception. | Code : pas de MapLibre, pas d'écran de téléchargement sur iOS. iPhone : carte avec le réseau mobile ; mode avion : l'appli marche. |
+| I17 | La carte montre ce que montre `map.js`, à partir de la même `View` : le motard, les membres avec leur nom, le point de ralliement avec son nom. La première position du motard centre la carte une fois (20 km de large) ; ensuite la carte reste où le motard l'a mise. | Code : une seule `View`, envoyée en JSON à `roadtrip-ios`, comme à `map.js`. iPhone : convoi de démo. |
+| I18 | La carte couvre exactement la zone de carte de l'écran à l'arrêt et la suit : page défilée, téléphone tourné, liste du groupe ouverte. Elle part avec l'écran à l'arrêt. | Code : le rectangle de la zone est envoyé par un `ResizeObserver` ; la vue carte est une sous-vue de la vue de défilement de la vue web, donc elle défile avec la page sans message. iPhone : défiler, tourner, rouler puis s'arrêter. |
+| I19 | Le nom d'Apple et le lien « Légal » de MapKit restent visibles. | Code : rien ne couvre le bas de la vue carte. iPhone. |
 
 ## 2. Logiciels tiers, à versions figées
 
@@ -122,7 +126,8 @@ n'y est construit sans son accord.
 
 ### Usage
 
-1. Ouvrir Roadtrip. La carte s'affiche ; l'appli dit qu'elle attend son nœud.
+1. Ouvrir Roadtrip. L'appli dit qu'elle attend son nœud. À l'arrêt, la carte d'Apple
+   s'affiche (avec le réseau mobile).
 2. iOS demande la position, le micro et la reconnaissance vocale quand l'appli en a
    besoin. Un refus est dit en une ligne ; le reste marche.
 3. Rejoindre le groupe de la sortie (nom et mot de passe donnés par l'organisateur).
@@ -130,12 +135,12 @@ n'y est construit sans son accord.
 ### Mise à jour
 
 `tools/ios-build.sh` à nouveau : la nouvelle appli remplace l'ancienne ; le conteneur
-(nœud, groupes, régions de carte) reste.
+(nœud, groupes) reste.
 
 ### Fin de vie
 
 Supprimer Roadtrip de l'écran d'accueil. iOS efface le conteneur de l'appli : les clés du
-nœud, ses groupes, les régions de carte et le journal de métrologie.
+nœud, ses groupes et le journal de métrologie ; le cache de MapKit part avec.
 
 ## 4. Auto-contrôle au démarrage
 

@@ -7,7 +7,9 @@ SPDX-License-Identifier: GPL-3.0-or-later
 
 Le motard obtient la carte de la balade dans l'appli, avant le départ, par le réseau
 mobile. Aucun fichier à fabriquer ni à choisir à la main. Ensuite la carte marche sans
-réseau, et aucun serveur de cartes ne voit où roule le groupe (conception, § 6.10). Version
+réseau, et aucun serveur de cartes ne voit où roule le groupe (conception, § 6.10). Sur
+iOS, l'appli montre la carte d'Apple à la place ([`ios.fr.md`](ios.fr.md), I16) : ce
+document vaut pour Android. Version
 de référence en anglais : [`map-download.md`](map-download.md) ; les tableaux des sections
 2 et 3 y sont les mêmes, avec les mêmes numéros.
 

@@ -7,7 +7,8 @@ SPDX-License-Identifier: GPL-3.0-or-later
 
 The rider gets the map of the ride in the app, before departure, with the mobile network.
 No file to make or to choose by hand. Then the map works without a network, and no map
-server sees where the group rides (design, § 6.10). French version:
+server sees where the group rides (design, § 6.10). On iOS, the app shows Apple's map
+instead ([`ios.md`](ios.md), I16): this document applies to Android. French version:
 [`map-download.fr.md`](map-download.fr.md).
 
 ## 1. The screens

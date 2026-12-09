@@ -170,6 +170,8 @@ The app depends on the B2 libraries at a fixed version. It does not copy their c
 1. Below the threshold, the map shows the members, the meeting point and the recent track.
 2. The maps come from OpenStreetMap. Each region is one file, downloaded before departure.
 3. Thus, no map server sees the position, and the map works without a network.
+4. On iOS, the map is Apple's map, online, by the owner's choice: no download, and Apple
+   sees the zones shown ([`ios.md`](ios.md), I16).
 
 ### 6.11 Power
 

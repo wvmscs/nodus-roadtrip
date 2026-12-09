@@ -178,6 +178,8 @@ code.
 2. Les cartes viennent d'OpenStreetMap. Chaque région est un fichier, téléchargé avant le
    départ.
 3. Ainsi, aucun serveur de cartes ne voit la position, et la carte fonctionne sans réseau.
+4. Sur iOS, la carte est celle d'Apple, en ligne, par choix du propriétaire : pas de
+   téléchargement, et Apple voit les zones affichées ([`ios.fr.md`](ios.fr.md), I16).
 
 ### 6.11 Énergie
 

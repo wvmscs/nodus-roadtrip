@@ -21,7 +21,7 @@ Rust through `objc2`, as `b2-ios-services` does for NodusRetis.
 | --- | --- | --- |
 | B2 node | the app's own node, `b2_app_node::start` | the same |
 | Listening | none | none |
-| Map (`map.js`, MapLibre, PMTiles) | in the web view, through `document::eval` | the same, in the web view of iOS (WKWebView) |
+| Map | `map.js` (MapLibre, PMTiles) in the web view, through `document::eval`; the zone downloaded in the app ([`map-download.md`](map-download.md)) | Apple's map (MapKit, `MKMapView`), online, over the map area of the web view (section 1, I16 to I19) |
 | Phone's services | Roadtrip's Kotlin (`android/MainActivity.kt`), through JNI | Roadtrip's crate `crates/roadtrip-ios` (Rust, `objc2`), called directly |
 | Position | `LocationManager`, provider GPS | `CLLocationManager` (Core Location) |
 | Voice capture | `AudioRecord` and `MediaCodec` (AAC-LC encoder) | `AVAudioEngine` (input) and `AVAudioConverter` (AAC-LC encoder) |
@@ -78,6 +78,10 @@ check on an iPhone, through the Internet.
 | I13 | The app runs on iOS 15 and later (the oldest device: an iPad on iPadOS 15). | Build: `deployment_target = "15.0"` in `Dioxus.toml`, the only place; dx 0.7.10 uses it for widgets only, so `tools/ios-build.sh` writes it as `MinimumOSVersion` into the app's `Info.plist`, checks it and prints it. Code: each Apple function used is in the table of section 2 with the first iOS version that has it, all 15 or older (from Apple's pages); `objc2` sends messages at run time, so neither the compiler nor the Apple check sees a newer call. iPad on iPadOS 15. |
 | I14 | The services' code compiles for iOS without warnings. | Apple check. |
 | I15 | Uninstalling leaves nothing of the rider on the phone. | iPhone (as A15): iOS deletes the app's container. |
+| I16 | The map when stopped is Apple's map (MapKit, `MKMapView`), online; nothing is downloaded. Without a network, MapKit shows what it has kept, or an empty grid; the rest of the app works. Apple sees the zones shown on the map: this replaces § 6.10, points 2 and 3, of the design on iOS. | Code: no MapLibre, no download screen on iOS. iPhone: map with the mobile network; airplane mode: the app works. |
+| I17 | The map shows what `map.js` shows, from the same `View`: the rider, the members with their name, the meeting point with its name. The first position of the rider centres the map once (20 km across); after that, the map stays where the rider moved it. | Code: one `View`, sent as JSON to `roadtrip-ios`, as to `map.js`. iPhone: demo convoy. |
+| I18 | The map covers exactly the map area of the stopped screen and moves with it: page scrolled, phone turned, group list opened. It goes away with the stopped screen. | Code: the area's rectangle is sent by a `ResizeObserver`; the map view is a subview of the web view's scroll view, so it scrolls with the page without a message. iPhone: scroll, turn, ride then stop. |
+| I19 | Apple's name and the « Legal » link of MapKit stay visible. | Code: nothing covers the bottom of the map view. iPhone. |
 
 ## 2. Third-party software, at fixed versions
 
@@ -105,6 +109,7 @@ The Apple functions used, and the page that justifies each:
 | Reading aloud: `AVSpeechSynthesizer`, `AVSpeechSynthesisVoice(language:)` | iOS 7 | `roadtrip-ios` | https://developer.apple.com/documentation/avfaudio/avspeechsynthesizer |
 | Headset buttons: `MPRemoteCommandCenter` (`togglePlayPauseCommand`, `nextTrackCommand`, `previousTrackCommand`) | iOS 7.1 | `roadtrip-ios` | https://developer.apple.com/documentation/mediaplayer/mpremotecommandcenter |
 | App's storage, deleted at uninstall: `Library/Application Support` of the container | iOS 2 | `src/device/native.rs` | https://developer.apple.com/documentation/foundation/optimizing-your-app-s-data-for-icloud-backup ; https://developer.apple.com/library/archive/documentation/FileManagement/Conceptual/FileSystemProgrammingGuide/FileSystemOverview/FileSystemOverview.html |
+| Map: `MKMapView`, `MKPointAnnotation` (`title`), `addAnnotations`/`removeAnnotations`, `setRegion:animated:` with `MKCoordinateRegionMakeWithDistance`; `WKWebView.scrollView` | iOS 3 (`MKMapView`, region), 4 (`MKPointAnnotation`), 8 (`WKWebView`) | `roadtrip-ios` (`objc2-map-kit` 0.3, `objc2-ui-kit` 0.3, `objc2-web-kit` 0.3) | https://developer.apple.com/documentation/mapkit/mkmapview ; https://developer.apple.com/documentation/webkit/wkwebview/scrollview |
 | Development signing and installation: `codesign` with the owner's development profile; `devicectl` (iOS 17 and later), `ios-deploy` (before iOS 17) | — | `tools/ios-build.sh` | https://developer.apple.com/documentation/xcode/distributing-your-app-to-registered-devices |
 
 ## 3. Path
@@ -126,7 +131,8 @@ there without the owner's agreement.
 
 ### Use
 
-1. Open Roadtrip. The map shows; the app says that it waits for its node.
+1. Open Roadtrip. The app says that it waits for its node. When stopped, Apple's map shows
+   (with the mobile network).
 2. iOS asks for the position, the microphone and the speech recognition when the app
    needs them. A refusal is said in one line; the rest works.
 3. Join the group of the ride (name and password given by the organiser).
@@ -134,12 +140,12 @@ there without the owner's agreement.
 ### Update
 
 `tools/ios-build.sh` again: the new app replaces the old one; the container (node,
-groups, map regions) stays.
+groups) stays.
 
 ### End of life
 
 Delete Roadtrip from the home screen. iOS deletes the app's container: the node's keys,
-its groups, the map regions and the metrology log.
+its groups and the metrology log; MapKit's cache goes with it.
 
 ## 4. Self-check at start
 
