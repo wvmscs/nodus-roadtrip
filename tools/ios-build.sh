@@ -193,6 +193,13 @@ built="$(find target/dx -name '*.app' -maxdepth 8 -type d | head -n 1)"
 [[ -n "$built" ]] || { echo "no .app under target/dx" >&2; find target/dx -maxdepth 6 | head -n 50; exit 1; }
 rm -rf "$app"
 ditto "$built" "$app"
+# Apple's map (docs/ios.md, I16): MKMapView is called by name, so check that the
+# executable links MapKit (as scripts/qualif/siri-intents.sh of NodusRetis checks App Intents).
+exe="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$app/Info.plist")"
+if ! otool -L "$app/$exe" | grep -q 'MapKit.framework'; then
+  echo "FAILED: MapKit is not linked in $app/$exe: no Apple map" >&2
+  exit 1
+fi
 
 echo "== sign"
 cp "$PROFILE" "$app/embedded.mobileprovision"
