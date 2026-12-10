@@ -20,7 +20,8 @@ short:
 6. **Position and voice are personal data**: never in issues, commits or test data from a
    real person; test tracks are synthetic. The metrology log stays on the device unless its
    user exports it.
-7. **No code before the owner approves the design** (`docs/design.md`).
+7. **The code follows the design approved by the owner** (`docs/design.md`); a change of
+   design is approved before its code.
 8. **CI never starts by itself.** Nothing is compiled on the owner's Mac
    without the owner's agreement.
 9. One branch per topic, PR to `main`, merged by the owner only.
