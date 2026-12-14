@@ -1203,7 +1203,13 @@ fn MapPanel(lang: Lang, trip: Signal<Trip>) -> Element {
     #[cfg(any(target_os = "ios", roadtrip_check_ios))]
     let chooser = {
         let mut failure = use_signal(|| None::<String>);
+        // The rider is told before the map shows that it goes without Tor (I16).
+        let tor = use_resource(|| async { group::tor().await.unwrap_or(true) });
+        let t = texts(lang);
         rsx! {
+            if tor() == Some(true) {
+                p { class: "note", "{t.map_without_tor}" }
+            }
             if let Some(e) = failure() {
                 p { class: "error", "{e}" }
             }

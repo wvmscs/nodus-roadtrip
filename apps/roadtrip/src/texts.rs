@@ -82,6 +82,9 @@ pub struct Texts {
     pub map_space_unknown: &'static str,
     #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
     pub map_web_view_missing: &'static str,
+    #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
+    #[cfg_attr(not(any(target_os = "ios", roadtrip_check_ios)), allow(dead_code))]
+    pub map_without_tor: &'static str,
     pub unverified: &'static str,
     pub no_node: &'static str,
     pub access_code: &'static str,
@@ -182,6 +185,7 @@ const FR: Texts = Texts {
     map_estimating: "Calcul de la taille…",
     megabytes: "Mo",
     map_web_view_missing: "Carte indisponible : vue web introuvable.",
+    map_without_tor: "La carte d'Apple passe sans Tor : Apple voit l'adresse IP du téléphone. Le reste passe par Tor.",
     map_space_unknown: "Place libre sur le téléphone inconnue : vérifiez-la avant de télécharger.",
     unverified: "non vérifié",
     no_node: "Page ouverte hors d'un nœud B2 : pas de groupe. La démo marche.",
@@ -281,6 +285,7 @@ const EN: Texts = Texts {
     map_estimating: "Working out the size…",
     megabytes: "MB",
     map_web_view_missing: "Map unavailable: web view not found.",
+    map_without_tor: "Apple's map goes without Tor: Apple sees the phone's IP address. The rest goes through Tor.",
     map_space_unknown: "Free space on the phone unknown: check it before you download.",
     unverified: "not verified",
     no_node: "Page opened outside a B2 node: no group. The demo works.",
