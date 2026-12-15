@@ -1,12 +1,12 @@
 # CLAUDE.md
 
-Les consignes communes à tous les agents sont dans `AGENTS.md`, importé ici :
+The rules common to all agents are in `AGENTS.md`, imported here:
 
 @AGENTS.md
 
-## Propre à Claude Code
+## Specific to Claude Code
 
-- Dans un projet avec un coordinateur, un fil rend compte au coordinateur seul. Si le
-  propriétaire écrit dans le fil, réponds-lui brièvement, en français.
-- Règles communes : `AGENTS.md` de nodus-retis (session cloud, T0, hiha, initiative).
-- Pas de compilation sur le Mac du propriétaire sans son accord à chaque fois.
+- In a project with a coordinator, a thread reports to the coordinator only. If the owner
+  writes in the thread, answer briefly, in French.
+- Common rules: `AGENTS.md` of nodus-retis (cloud session, tests, initiative).
+- Never compile on the owner's Mac without the owner's agreement each time.
