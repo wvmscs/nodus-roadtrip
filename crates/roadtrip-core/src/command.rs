@@ -269,6 +269,31 @@ fn similarity(a: &str, b: &str) -> f64 {
     1.0 - row[b.len()] as f64 / longest as f64
 }
 
+/// The sentence of `grammar` nearest to `transcript`, for a recognition that is not
+/// limited to a grammar (Apple's on iOS): the transcript, or a run of its words as long
+/// as the sentence, must be similar enough to the sentence (as in [`resolve`]). `None`
+/// when no sentence fits, as « [unk] » of a recognition limited to the grammar.
+pub fn closest<'g>(transcript: &str, grammar: &'g [String]) -> Option<&'g str> {
+    let heard = normalise(transcript);
+    let words: Vec<&str> = heard.split(' ').filter(|w| !w.is_empty()).collect();
+    let mut best: Option<(f64, &'g str)> = None;
+    for sentence in grammar {
+        let wanted = normalise(sentence);
+        let n = wanted.split(' ').count();
+        if wanted.is_empty() || sentence.starts_with('[') {
+            continue;
+        }
+        let mut score = similarity(&heard, &wanted);
+        for run in words.windows(n.min(words.len()).max(1)) {
+            score = score.max(similarity(&run.join(" "), &wanted));
+        }
+        if score >= SIMILAR && best.is_none_or(|(b, _)| score > b) {
+            best = Some((score, sentence.as_str()));
+        }
+    }
+    best.map(|(_, s)| s)
+}
+
 /// The short sentence said after the sound of a command. `name` is the spoken name of the
 /// group or person, for the commands that have one.
 pub fn confirmation(lang: Lang, command: &Command, name: Option<&str>) -> String {
@@ -303,6 +328,30 @@ pub fn which(lang: Lang, names: &[SpokenName]) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn closest_gives_the_sentence_of_the_grammar() {
+        let g = grammar(Lang::Fr, &["Alpes".into()], &["Léa".into()]);
+        assert_eq!(
+            closest("Où sont les autres ?", &g),
+            Some("où sont les autres")
+        );
+        assert_eq!(
+            closest("euh où sont les autres", &g),
+            Some("où sont les autres")
+        );
+        assert_eq!(closest("ou son les autres", &g), Some("où sont les autres"));
+        assert_eq!(closest("Privé Léa", &g), Some("privé léa"));
+        assert_eq!(closest("Quelle heure est-il ?", &g), None);
+        assert_eq!(closest("", &g), None);
+        // « [unk] » is never a sentence.
+        assert_eq!(closest("unk", &g), None);
+        // What closest gives is read by parse.
+        assert_eq!(
+            parse(closest("euh groupe Alpes", &g).unwrap()),
+            Some(Command::Group("alpes".into()))
+        );
+    }
 
     #[test]
     fn the_grammar_lists_the_sentences_of_the_language() {

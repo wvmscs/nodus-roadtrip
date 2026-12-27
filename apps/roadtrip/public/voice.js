@@ -9,10 +9,26 @@
 // roadtrip-core.
 "use strict";
 (function () {
-    const AAC = "mp4a.40.2";
-    // AudioSpecificConfig of AAC-LC, 16 kHz, mono.
-    const ASC = new Uint8Array([0x14, 0x08]);
-    const RATE = 16000;
+    // The voice on the air, set by the app from roadtrip-core (voice::air), the same for
+    // the Android app: configure() before any other call.
+    let AAC = "";
+    let ASC = new Uint8Array(0); // AudioSpecificConfig
+    let RATE = 0;
+    let BITRATE = 0;
+    let CHANNELS = 0;
+    let FRAME_US = 0;
+    let FRAME_SAMPLES = 0;
+
+    function configure(json) {
+        const air = JSON.parse(json);
+        AAC = air.webCodec;
+        ASC = unb64(air.asc);
+        RATE = air.sampleRate;
+        BITRATE = air.bitRate;
+        CHANNELS = air.channels;
+        FRAME_SAMPLES = air.frameSamples;
+        FRAME_US = (air.frameSamples * 1e6) / air.sampleRate;
+    }
 
     let output = null; // AudioContext of what the rider hears
     let mic = null; // { stream, ctx, node, encoder }
@@ -49,7 +65,7 @@
         return out;
     }
 
-    // Opens the microphone. onSamples(Float32Array) for each frame of 1024 samples (its
+    // Opens the microphone. onSamples(Float32Array) for each frame of samples (its
     // level), then onFrame(base64) for each AAC frame, in the same order.
     async function open(onSamples, onFrame) {
         if (mic) {
@@ -60,7 +76,9 @@
         });
         const ctx = new AudioContext({ sampleRate: RATE });
         await ctx.audioWorklet.addModule(new URL("./voice-worklet.js", document.baseURI).href);
-        const node = new AudioWorkletNode(ctx, "roadtrip-frames");
+        const node = new AudioWorkletNode(ctx, "roadtrip-frames", {
+            processorOptions: { frameSamples: FRAME_SAMPLES },
+        });
         const encoder = new AudioEncoder({
             output: (chunk) => {
                 const data = new Uint8Array(chunk.byteLength);
@@ -73,7 +91,7 @@
             },
             error: (e) => console.error("roadtrip voice encoder", e),
         });
-        encoder.configure({ codec: AAC, sampleRate: RATE, numberOfChannels: 1, bitrate: 16000 });
+        encoder.configure({ codec: AAC, sampleRate: RATE, numberOfChannels: CHANNELS, bitrate: BITRATE });
         let t = 0;
         node.port.onmessage = (e) => {
             const pcm = e.data;
@@ -82,7 +100,7 @@
                 format: "f32",
                 sampleRate: RATE,
                 numberOfFrames: pcm.length,
-                numberOfChannels: 1,
+                numberOfChannels: CHANNELS,
                 timestamp: t,
                 data: pcm,
             });
@@ -154,7 +172,7 @@
                 },
                 error: (e) => console.error("roadtrip voice decoder", e),
             });
-            v.decoder.configure({ codec: AAC, sampleRate: RATE, numberOfChannels: 1, description: ASC });
+            v.decoder.configure({ codec: AAC, sampleRate: RATE, numberOfChannels: CHANNELS, description: ASC });
             v.t = 0;
             voices.set(burst, v);
             stats.bursts += 1;
@@ -164,7 +182,7 @@
         }
         for (const f of frames || []) {
             v.decoder.decode(new EncodedAudioChunk({ type: "key", timestamp: v.t, data: unb64(f) }));
-            v.t += 64000;
+            v.t += FRAME_US;
         }
         if (phase === "ended" || phase === "canceled") {
             voices.delete(burst);
@@ -247,6 +265,7 @@
 
     window.roadtripVoice = {
         // The browser can encode the voice (WebCodecs AAC) and read the microphone.
+        configure,
         supported: () => !!(window.AudioEncoder && window.AudioWorkletNode && navigator.mediaDevices),
         prepare,
         open,

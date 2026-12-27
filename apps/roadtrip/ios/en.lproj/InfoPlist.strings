@@ -1,0 +1,6 @@
+/* SPDX-FileCopyrightText: 2026 William VITAL, FR (wvmscs) */
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/* The texts of iOS's questions to the user, in English (also the default in Dioxus.toml). */
+NSLocationWhenInUseUsageDescription = "Roadtrip shares your position with your group and guides you to the others, also with the screen locked during the ride.";
+NSMicrophoneUsageDescription = "Roadtrip sends your voice to your group and listens to your voice commands.";
+NSSpeechRecognitionUsageDescription = "Roadtrip recognises your voice commands on the phone, without sending anything to a server.";

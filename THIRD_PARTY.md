@@ -12,5 +12,10 @@ them.
 
 The speech models of Vosk are not in this repository either: `tools/vosk-models.py` downloads them (Apache-2.0, alphacephei.com/vosk/models) into the app before it is built.
 
+The Android app also takes, at build time and without a copy here, Vosk for Android
+(`com.alphacephei:vosk-android` 0.3.75) and JNA (`net.java.dev.jna:jna` 5.18.1), both
+Apache-2.0, from Maven Central (`apps/roadtrip/Dioxus.toml`), and the B2 libraries of
+nodus-retis (GPL-3.0-or-later), by a git dependency pinned to a commit.
+
 The map data (region files) is not in this repository. The Protomaps basemap is made from
 OpenStreetMap (ODbL); the map shows « © OpenStreetMap ».

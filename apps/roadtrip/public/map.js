@@ -97,15 +97,17 @@
         };
     }
 
-    async function open(container, file) {
+    async function open(container, file, source, attribution) {
         if (!protocol) {
             // The worker comes from the page's origin: no blob: URL, which a strict
             // Content-Security-Policy (b2 web's) refuses.
-            maplibregl.setWorkerUrl(new URL("./maplibre-gl-csp-worker.js", document.baseURI).href);
+            maplibregl.setWorkerUrl(window.roadtripWorkerUrl ||
+                new URL("./maplibre-gl-csp-worker.js", document.baseURI).href);
             protocol = new pmtiles.Protocol();
             maplibregl.addProtocol("pmtiles", protocol.tile);
         }
-        const archive = new pmtiles.PMTiles(new pmtiles.FileSource(file));
+        // A file chosen in the page, or a map kept by the app (a URL it serves with Range).
+        const archive = new pmtiles.PMTiles(source || new pmtiles.FileSource(file));
         const header = await archive.getHeader();
         protocol.add(archive);
         close();
@@ -115,13 +117,15 @@
             style: style("pmtiles://" + archive.source.getKey()),
             bounds: [header.minLon, header.minLat, header.maxLon, header.maxLat],
             maxBounds: [header.minLon - 0.5, header.minLat - 0.5, header.maxLon + 0.5, header.maxLat + 0.5],
-            attributionControl: { compact: true },
+            attributionControl: attribution
+                ? { compact: true, customAttribution: attribution }
+                : { compact: true },
         });
         map.addControl(new maplibregl.NavigationControl({ showCompass: true }), "top-right");
         if (last) {
             draw(last);
         }
-        return file.name;
+        return file ? file.name : null;
     }
 
     function marker(cls, name, place) {
@@ -165,6 +169,11 @@
             const name = await open(container, file);
             await keep(file);
             return name;
+        },
+        // Opens a map kept by the native app, at `url`, with the attribution of its source.
+        async openUrl(container, url, attribution) {
+            await open(container, null, new pmtiles.FetchSource(new URL(url, document.baseURI).href), attribution);
+            return null;
         },
         // Opens the region file kept on the device; null when there is none.
         async restore(container) {

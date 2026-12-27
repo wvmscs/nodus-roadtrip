@@ -1,0 +1,7 @@
+/* SPDX-FileCopyrightText: 2026 William VITAL, FR (wvmscs) */
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/* Les textes des questions d'iOS à l'utilisateur, en français. */
+/* The texts of iOS's questions to the user, in French. */
+NSLocationWhenInUseUsageDescription = "Roadtrip partage ta position avec ton groupe et te guide vers les autres, aussi écran verrouillé pendant le trajet.";
+NSMicrophoneUsageDescription = "Roadtrip envoie ta voix à ton groupe et écoute tes commandes vocales.";
+NSSpeechRecognitionUsageDescription = "Roadtrip reconnaît tes commandes vocales sur le téléphone, sans rien envoyer à un serveur.";

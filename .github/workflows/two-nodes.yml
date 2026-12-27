@@ -7,9 +7,16 @@
 # must not run code from forks.
 #
 # Needs a self-hosted Linux runner with the label `roadtrip`, with Rust (rustup, in
-# ~/.cargo/bin), Python 3 and curl,
-# and the variable B2 in its environment (the runner's .env file): the path of the `b2`
-# binary to test, kept up to date on that machine. Nothing of B2 is built here.
+# ~/.cargo/bin), Python 3 and curl, and in its environment (the runner's .env file): B2,
+# the path of the `b2` binary to test, kept up to date on that machine, and B2_SRC, a
+# nodus-retis repository that has the commit of the app's B2 libraries (or the input
+# `b2_src`). The `b2` binary is not built here.
+#
+# Steps: the test « Native group » (cargo test of the app: two nodes in one process,
+# through the code of the Android app), the test between two `b2` nodes and the web page,
+# and, with the input `apk`, the Android APK (tools/android-build.sh; needs, in the same
+# .env file, ANDROID_HOME, JAVA_HOME and the signing key ROADTRIP_KEYSTORE,
+# ROADTRIP_KEYSTORE_PASS, ROADTRIP_KEY_ALIAS), kept as the run's artifact « android ».
 #
 # The last step trims the app's build folders: outputs not used for 2 days, then the
 # oldest ones until each folder is below 30 GB (cargo-sweep).
@@ -17,6 +24,15 @@ name: Two nodes
 
 on:
   workflow_dispatch:
+    inputs:
+      apk:
+        description: "also build the Android APK (tools/android-build.sh), kept as the artifact « android »"
+        type: boolean
+        default: false
+      b2_src:
+        description: "a nodus-retis repository on the runner's machine, for the B2 libraries (B2_SRC); empty: the runner's setting"
+        required: false
+        default: ""
 
 permissions:
   contents: read
@@ -31,12 +47,36 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
+        with:
+          # The whole history: the APK's versionCode is the number of commits.
+          fetch-depth: 0
       # A service of the user does not read the login shell: Rust installed by rustup is
       # in ~/.cargo/bin.
+      - name: Source of the B2 libraries
+        if: inputs.b2_src != ''
+        env:
+          B2_SRC_INPUT: ${{ inputs.b2_src }}
+        run: echo "B2_SRC=$B2_SRC_INPUT" >> "$GITHUB_ENV"
       - name: Rust of the user
         run: echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+      - name: Native group
+        run: tools/with-b2.sh cargo test --locked
       - name: Test between two nodes
         run: tests/two-nodes/run.sh "$RUNNER_TEMP/shots"
+      - name: Android APK
+        if: inputs.apk
+        run: |
+          echo "$JAVA_HOME/bin" >> "$GITHUB_PATH"
+          PATH="$JAVA_HOME/bin:$PATH" tools/android-build.sh "$RUNNER_TEMP/apk"
+      - name: APK
+        if: inputs.apk
+        uses: actions/upload-artifact@v4
+        with:
+          name: android
+          path: |
+            ${{ runner.temp }}/apk/roadtrip.apk
+            ${{ runner.temp }}/apk/roadtrip.apk.label
+          if-no-files-found: error
       - name: Screenshots
         if: always()
         uses: actions/upload-artifact@v4
@@ -54,3 +94,11 @@ jobs:
             cargo sweep --maxsize 30GB "$p" | tail -n 1
             echo "$p/target: $(du -sh "$p/target" | cut -f1)"
           done
+          # The size of every folder this workflow writes outside its workspace.
+          for d in "${ROADTRIP_CACHE:-${XDG_CACHE_HOME:-$HOME/.cache}/nodus-roadtrip}" \
+                   "${GRADLE_USER_HOME:-$HOME/.gradle}" "${CARGO_HOME:-$HOME/.cargo}" \
+                   "$HOME/.local/share/.dx"; do
+            if [[ -d "$d" ]]; then echo "$d: $(du -sh "$d" | cut -f1)"; else echo "$d: absent"; fi
+          done
+          # The free space of the runner's machine, for its operator.
+          df -h ~

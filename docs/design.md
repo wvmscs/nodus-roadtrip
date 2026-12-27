@@ -170,6 +170,8 @@ The app depends on the B2 libraries at a fixed version. It does not copy their c
 1. Below the threshold, the map shows the members, the meeting point and the recent track.
 2. The maps come from OpenStreetMap. Each region is one file, downloaded before departure.
 3. Thus, no map server sees the position, and the map works without a network.
+4. On iOS, the map is Apple's map, online, by the owner's choice: no download, and Apple
+   sees the zones shown ([`ios.md`](ios.md), I16).
 
 ### 6.11 Power
 
@@ -185,13 +187,12 @@ The app depends on the B2 libraries at a fixed version. It does not copy their c
 3. The log stays on the device, encrypted. It leaves the device only if the user exports it.
    The panic command erases it.
 
-## 7. Shared B2 core
+## 7. B2 core on each device
 
 | Device | Operation |
 | --- | --- |
 | Computer | The B2 service of the computer, as for the NodusRetis apps. |
-| Android | If the NodusRetis app is installed, Roadtrip links to its core. The link is reserved for the apps signed by the same publisher. Otherwise, Roadtrip has its own core. |
-| iOS | Two apps cannot share a process. They share the data folder of the same publisher. Only one core runs at a time; while riding, it is Roadtrip's. Identity, contacts and groups stay the same. |
+| Android and iOS | Roadtrip has its own core, apart from the NodusRetis app if it is installed. Each app has its own identity. A synchronisation between the two cores, for the user's benefit only, may be studied later. |
 
 ## 8. Repository and publication
 
@@ -210,7 +211,7 @@ replay a GPS track.
 3. **Position**: GPS with consent, riding/stopped, shared position, map, guidance.
 4. **Sound**: Bluetooth headset, group voice, sounds and reading of texts while riding.
 5. **Voice**: voice commands, confirmations, private exchange and back to the group.
-6. **Shared core**: Android, then iOS.
+6. **Phones**: Roadtrip with its own core, Android then iOS.
 7. **Convoy test**: three motorcycles and one participant on a computer, metrology mode on.
    Headsets: Shoei with Sena, and Apple Bluetooth earphones.
 

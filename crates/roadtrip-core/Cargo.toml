@@ -13,3 +13,13 @@ authors.workspace = true
 [dependencies]
 serde.workspace = true
 postcard.workspace = true
+# The map of a zone (docs/map-download.md): PMTiles v3 read and written.
+pmtiles = { version = "=0.28.1", default-features = false, features = ["write"], optional = true }
+bytes = { version = "1", optional = true }
+flate2 = { version = "1", optional = true }
+serde_json = { version = "1", optional = true }
+
+[features]
+default = ["extract"]
+# The map of a zone (`extract`): the native app; the web page does without it.
+extract = ["dep:pmtiles", "dep:bytes", "dep:flate2", "dep:serde_json"]

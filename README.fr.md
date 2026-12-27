@@ -8,6 +8,7 @@ English version: [`README.md`](README.md).
 ## État
 
 - `crates/roadtrip-core` : les règles de l'application, testées sur un convoi simulé.
+- `crates/roadtrip-ios` : les services de l'iPhone (frameworks d'Apple) pour l'application iOS.
 - `apps/roadtrip` : l'application, dans un navigateur web pour l'instant : l'écran de
   conduite (son seulement), l'écran à l'arrêt (carte hors ligne, groupe, point de
   rendez-vous), le GPS avec l'accord de l'utilisateur, et une démo avec un convoi simulé.

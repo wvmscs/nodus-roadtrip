@@ -18,6 +18,8 @@
 
 * { box-sizing: border-box; }
 html, body, #main { margin: 0; height: 100%; background: var(--bg); color: var(--text); }
+/* The phone's notch and rounded corners (viewport-fit=cover), as the NodusRetis app. */
+#main { box-sizing: border-box; padding-left: env(safe-area-inset-left); padding-right: env(safe-area-inset-right); }
 .app { height: 100%; display: flex; flex-direction: column; }
 h1 { font-size: 1.3rem; margin: 0; }
 h2 { font-size: 1.05rem; margin: 0 0 0.5rem; color: var(--dim); }
@@ -44,7 +46,7 @@ button.toggle.on, .segmented button.on { background: var(--accent); color: #111;
 .segmented button:last-child { border-radius: 0 10px 10px 0; }
 
 /* Welcome */
-.welcome { margin: auto; max-width: 34rem; padding: 2rem 1.5rem; display: flex; flex-direction: column; gap: 1rem; }
+.welcome { margin: auto; max-width: 34rem; padding: calc(2rem + env(safe-area-inset-top)) 1.5rem 2rem; display: flex; flex-direction: column; gap: 1rem; }
 .welcome h1 { font-size: 2rem; }
 .welcome .lead { font-size: 1.2rem; margin: 0; }
 .welcome .consent { color: var(--dim); line-height: 1.5; margin: 0; }
@@ -56,7 +58,7 @@ button.toggle.on, .segmented button.on { background: var(--accent); color: #111;
 }
 
 /* Riding: nothing to read but the state; one big button. */
-.riding { flex: 1; display: flex; flex-direction: column; justify-content: space-between; gap: 1.5rem; padding: 2rem 1.25rem calc(1.5rem + env(safe-area-inset-bottom)); }
+.riding { flex: 1; display: flex; flex-direction: column; justify-content: space-between; gap: 1.5rem; padding: calc(2rem + env(safe-area-inset-top)) 1.25rem calc(1.5rem + env(safe-area-inset-bottom)); }
 .riding .state { text-align: center; margin-top: 10vh; }
 .riding .mode { font-size: 2.4rem; font-weight: 800; color: var(--accent); }
 .riding .speed { font-size: 4.5rem; font-weight: 800; }
@@ -65,7 +67,7 @@ button.toggle.on, .segmented button.on { background: var(--accent); color: #111;
 
 /* Stopped: map and group. */
 .stopped { flex: 1; display: flex; flex-direction: column; min-height: 0; }
-.stopped header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0.75rem; padding: 0.75rem 1rem; border-bottom: 1px solid var(--line); }
+.stopped header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0.75rem; padding: calc(0.75rem + env(safe-area-inset-top)) 1rem 0.75rem; border-bottom: 1px solid var(--line); }
 .stopped .status { color: var(--dim); margin-top: 0.2rem; }
 .stopped .tools { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
 .stopped .body { flex: 1; display: flex; min-height: 0; }
@@ -85,7 +87,7 @@ aside { width: 22rem; max-width: 100%; padding: 1rem; border-left: 1px solid var
     html, body, #main { height: auto; min-height: 100%; }
     .app { min-height: 100vh; min-height: 100dvh; }
     .stopped .body { flex-direction: column; flex: none; }
-    aside { width: 100%; border-left: none; border-top: 1px solid var(--line); }
+    aside { width: 100%; border-left: none; border-top: 1px solid var(--line); padding-bottom: calc(1rem + env(safe-area-inset-bottom)); }
     .map { min-height: 45vh; }
 }
 
@@ -109,3 +111,10 @@ button.talk { touch-action: none; user-select: none; -webkit-user-select: none; 
 .call.ringing { color: var(--accent); }
 .call.private { color: #e5484d; }
 .call-list { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+/* « Télécharger la carte » (phone app). */
+.map-sheet { display: flex; flex-direction: column; gap: 0.75rem; padding: 0.75rem 1rem; }
+.map-sheet progress { width: 100%; height: 1rem; }
+.map-city, .map-radius { display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap; }
+.map-city input { flex: 1; min-width: 8rem; }
+.kept { list-style: none; padding: 0; margin: 0; }
+.kept li { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; padding: 0.4rem 0; }
