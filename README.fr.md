@@ -18,7 +18,8 @@ English version: [`README.md`](README.md).
 Essai entre deux nœuds B2 : [`tests/two-nodes`](tests/two-nodes).
 
 Conception : [`docs/design.fr.md`](docs/design.fr.md)
-([`docs/design.md`](docs/design.md)).
+([`docs/design.md`](docs/design.md)). Première spécification et analyse de la démo, gardées
+comme historique : [`docs/first-analysis/`](docs/first-analysis/README.fr.md).
 
 ## Place à côté de B2
 
