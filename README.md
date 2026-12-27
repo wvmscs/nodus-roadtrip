@@ -17,7 +17,8 @@ Version française : [`README.fr.md`](README.fr.md).
 Test between two B2 nodes: [`tests/two-nodes`](tests/two-nodes).
 
 Design: [`docs/design.md`](docs/design.md)
-([`docs/design.fr.md`](docs/design.fr.md)).
+([`docs/design.fr.md`](docs/design.fr.md)). First specification and analysis of the demo, kept
+as history: [`docs/first-analysis/`](docs/first-analysis/README.md).
 
 ## Place beside B2
 
