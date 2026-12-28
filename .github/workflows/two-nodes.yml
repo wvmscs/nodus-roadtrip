@@ -13,6 +13,10 @@
 #
 # The last step trims the app's build folders: outputs not used for 2 days, then the
 # oldest ones until each folder is below 30 GB (cargo-sweep).
+#
+# The runner may share its machine with the runners of other repositories. The job takes
+# the lab lock first (.github/actions/lab-lock): one heavy job at a time on the machine.
+# LAB_LOCK in the runner's environment sets the lock file (default ~/.cache/lab-run.lock).
 name: Two nodes
 
 on:
@@ -31,6 +35,10 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
+      # One heavy job at a time on the lab machine, whatever the repository.
+      - uses: ./.github/actions/lab-lock
+        with:
+          minutes: "60"
       # A service of the user does not read the login shell: Rust installed by rustup is
       # in ~/.cargo/bin.
       - name: Rust of the user
